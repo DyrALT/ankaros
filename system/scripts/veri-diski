@@ -9,10 +9,31 @@ LABEL=ankaros-veri
 
 log() { echo "veri-diski: $*"; }
 
+# Kök bir bölümdeyse (kurulum diski, diske kurulmuş sistem, docs/kurulum.md) veri bölümü aynı disktedir ve
+# bölüm adıyla bulunur. Başka hiçbir diske bakılmaz: kurulum diskinden denenen ankaros, bilgisayarın
+# boş görünen diskini biçimlendirmemeli.
+part_name() { sed -n 's/^PARTNAME=//p' "$1/uevent" 2>/dev/null; }
+
+root=$(readlink -f "/sys/dev/block/$(mountpoint -d /)")
+device=""
+if [ -e "$root/partition" ]; then
+  if [ "$(part_name "$root")" = ankaros-kok ]; then
+    for part in "$(dirname "$root")"/*/partition; do
+      part=$(dirname "$part")
+      [ "$(part_name "$part")" = "$LABEL" ] && device="/dev/$(basename "$part")"
+    done
+  fi
+  if [ -z "$device" ]; then
+    log "bu diskte veri bölümü yok, $MOUNTPOINT kök dosya sisteminde"
+    mkdir -p "$MOUNTPOINT"
+    exit 0
+  fi
+fi
+
 # blkid BusyBox'ınki: -L, -o ve -s seçeneklerini tanımaz, yalnızca bulduklarını listeler.
 # Yalnızca sanal makinenin virtio diskleri (/dev/vd*) aranır: açılışta takılı, aynı etiketi taşıyan
 # bir USB bellek (/dev/sd*) veri diski diye bağlanmasın.
-device=$(blkid 2>/dev/null | sed -n "s|^\(/dev/vd[^:]*\):.* LABEL=\"$LABEL\".*|\1|p" | head -n 1)
+[ -n "$device" ] || device=$(blkid 2>/dev/null | sed -n "s|^\(/dev/vd[^:]*\):.* LABEL=\"$LABEL\".*|\1|p" | head -n 1)
 if [ -z "$device" ] && [ -b /dev/vdb ]; then
   # Biçimlendirmeden önce diskin gerçekten boş olduğundan emin ol: blkid hiçbir imza bulmamalı,
   # ilk 1 MB tamamen sıfır olmalı (bölüm tablosu, başka işletim sistemi, şifreli disk...)

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Kurulum diskinin menüsünden "ankaros'u bu bilgisayara kur" seçilince çekirdek bunu init olarak açar
+# (init=/usr/libexec/ankaros/kurulum, docs/kurulum.md). Kök salt okunur kalır, masaüstü ve servisler
+# başlamaz: kopyalanan sistem o sırada değişmez. Bu betik PID 1'dir, bitmemelidir.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=tr_TR.UTF-8 HOME=/root TERM=linux
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+# Çekirdek iletileri soruların arasına girmesin
+echo 1 > /proc/sys/kernel/printk
+[ -c /dev/tty1 ] && exec < /dev/tty1 > /dev/tty1 2>&1
+# Ekran konsolunda Türkçe harfler ve Türkçe Q klavye
+kbd_mode -u 2>/dev/null
+setfont eurlatgr 2>/dev/null
+loadkeys -q trq 2>/dev/null
+printf '\033[2J\033[H'
+
+while :; do
+  ankaros-kur
+  status=$?
+  echo
+  if [ "$status" -eq 0 ]; then
+    printf "Yeniden başlatmak için Enter'a basın: "
+  else
+    printf "Yeniden denemek için Enter'a, bilgisayarı kapatmak için k yazıp Enter'a basın: "
+  fi
+  read -r answer || answer=k
+  if [ "$status" -eq 0 ]; then
+    sync
+    reboot -f
+  elif [ "$answer" = k ]; then
+    sync
+    poweroff -f
+  fi
+done

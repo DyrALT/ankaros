@@ -205,7 +205,7 @@ jobs:
         if: steps.cikti.outputs.cache-hit != 'true' && !startsWith(github.ref, 'refs/tags/')
         run: |
           cd ~/ankaros-output
-          rm -rf build/ankaros-* images/rootfs.*
+          rm -rf build/ankaros-* images/rootfs.* images/ankaros-kurulum.img
           find build -mindepth 2 -maxdepth 2 ! -name '.stamp_*' -exec rm -rf {} +
           du -sh . host target build images
       - name: Önbellek (Buildroot çıktısı) kaydet

@@ -1,0 +1,172 @@
+#!/bin/sh
+# ankaros-kur: ankaros'u bir diske kurar (docs/kurulum.md, karar 0022). Kurulum diskinden açılınca
+# menüdeki "ankaros'u bu bilgisayara kur" bunu çalıştırır. root ister.
+#
+#   ankaros-kur            diskleri listeler, birini sorar, onay alıp kurar
+#   ankaros-kur --listele  yalnızca kurulabilecek diskler: ad, boyut (MB), model
+#
+# SEÇİLEN DİSKTEKİ HER ŞEY SİLİNİR. Açılışın yapıldığı disk ve kullanımda olan (bağlı) diskler
+# listelenmez. Kurulan diskin bölümleri:
+#   1 ankaros-efi   FAT32, 256 MB: GRUB ve çekirdek
+#   2 ankaros-kok   ext4, 4 GB: sistem
+#   3 ankaros-veri  ext4, kalanı: uygulamalar ve katmanlar (karar 0017)
+set -eu
+EFI_MB=256
+ROOT_MB=4096
+MIN_MB=12000
+TARGET=/run/ankaros-kur
+SYS="${ANKAROS_SYS:-/sys}"
+
+fail() { echo; echo "Hata: $*" >&2; exit 1; }
+
+# Bölümün diski: vda2 -> vda, nvme0n1p2 -> nvme0n1. Bölüm değilse kendisi.
+disk_of() {
+  if [ -e "$SYS/class/block/$1/partition" ]; then
+    basename "$(dirname "$(readlink -f "$SYS/class/block/$1")")"
+  else
+    echo "$1"
+  fi
+}
+
+# Kök dosya sisteminin aygıtı (ör. sda2). "/" için mount çıktısı /dev/root diyebilir, aygıt numarası
+# yanılmaz.
+root_device() {
+  number=$(mountpoint -d /) || return 1
+  basename "$(readlink -f "$SYS/dev/block/$number")"
+}
+
+# Diskin kendisi ya da bir bölümü bağlı mı
+in_use() {
+  for part in "$SYS/class/block/$1" "$SYS/class/block/$1"/"$1"*; do
+    [ -e "$part/dev" ] || continue
+    number=$(cat "$part/dev")
+    grep -q "^[0-9]* [0-9]* $number " /proc/self/mountinfo && return 0
+  done
+  return 1
+}
+
+list_disks() {
+  boot_disk=$(disk_of "$(root_device)") || fail "açılış diski anlaşılamadı"
+  for path in "$SYS"/class/block/*; do
+    name=$(basename "$path")
+    case "$name" in
+      sd* | vd* | nvme* | mmcblk*) ;;
+      *) continue ;;
+    esac
+    case "$name" in *boot[0-9] | *rpmb) continue ;; esac
+    [ ! -e "$path/partition" ] && [ "$name" != "$boot_disk" ] || continue
+    [ "$(cat "$path/ro")" = 0 ] || continue
+    size=$(($(cat "$path/size") / 2048))
+    [ "$size" -ge "$MIN_MB" ] || continue
+    in_use "$name" && continue
+    model=$(cat "$path/device/model" 2>/dev/null | tr -s ' ' | tr -cd ' -~') || model=""
+    echo "$name $size ${model:-Disk}"
+  done
+}
+
+# Bölümün aygıtı: vda + 2 -> /dev/vda2, nvme0n1 + 2 -> /dev/nvme0n1p2
+partition() {
+  case "$1" in
+    *[0-9]) echo "/dev/$1p$2" ;;
+    *) echo "/dev/$1$2" ;;
+  esac
+}
+
+# Aygıt, verilen adı taşıyan bölüm mü
+is_partition() {
+  [ -b "$1" ] && grep -qx "PARTNAME=$2" "$SYS/class/block/$(basename "$1")/uevent"
+}
+
+cleanup() {
+  umount "$TARGET/kok/boot" 2>/dev/null || true
+  umount "$TARGET/kok" 2>/dev/null || true
+  umount "$TARGET/kaynak" 2>/dev/null || true
+}
+
+install_to() {
+  disk="$1"
+  efi=$(partition "$disk" 1)
+  root=$(partition "$disk" 2)
+  data=$(partition "$disk" 3)
+  source_efi=$(partition "$(disk_of "$(root_device)")" 1)
+  [ -b "$source_efi" ] || fail "kurulum diskinin EFI bölümü bulunamadı ($source_efi)"
+  trap cleanup EXIT
+  mkdir -p "$TARGET/kaynak" "$TARGET/kok"
+
+  echo "[1/4] Disk bölünüyor"
+  sgdisk --zap-all "/dev/$disk" >/dev/null 2>&1 || true # bozuk bir tablo hata verse de silinir
+  sgdisk -n "1:0:+${EFI_MB}M" -t 1:ef00 -c 1:ankaros-efi \
+    -n "2:0:+${ROOT_MB}M" -t 2:8300 -c 2:ankaros-kok \
+    -n 3:0:0 -t 3:8300 -c 3:ankaros-veri "/dev/$disk" >/dev/null || fail "disk bölünemedi"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    is_partition "$data" ankaros-veri && break
+    sleep 1
+  done
+  # Çekirdek eski tabloda kalmış olabilir: adlar yeni tablodan gelmiyorsa biçimlendirilmez
+  { is_partition "$efi" ankaros-efi && is_partition "$root" ankaros-kok && is_partition "$data" ankaros-veri; } \
+    || fail "yeni bölümler görünmüyor, bilgisayarı yeniden başlatıp bir daha deneyin"
+
+  echo "[2/4] Biçimlendiriliyor"
+  # Türkçe dil ayarında kod sayfası uyarısı verir, zararsız
+  LC_ALL=C mkfs.fat -F 32 -n ANKAROS "$efi" >/dev/null 2>&1 || fail "EFI bölümü biçimlendirilemedi"
+  mkfs.ext4 -q -F -L ankaros-kok "$root"
+  mkfs.ext4 -q -F -L ankaros-veri "$data"
+
+  echo "[3/4] Sistem kopyalanıyor (birkaç dakika sürebilir)"
+  # Kök ikinci bir yere bağlanır: /proc, /dev ve /run gibi üstüne bağlananlar kopyaya girmez
+  mount --bind / "$TARGET/kaynak"
+  mount "$root" "$TARGET/kok"
+  rm -f "$TARGET/hata"
+  { tar -c -C "$TARGET/kaynak" --exclude ./lost+found . || touch "$TARGET/hata"; } | tar -x -p -C "$TARGET/kok" \
+    || fail "sistem kopyalanamadı"
+  [ ! -e "$TARGET/hata" ] || fail "kurulum diski okunamadı"
+  umount "$TARGET/kaynak"
+  mkdir -p "$TARGET/kok/boot" "$TARGET/kok/var/lib/ankaros"
+
+  echo "[4/4] Önyükleyici kuruluyor"
+  mount -o ro "$source_efi" "$TARGET/kaynak"
+  mount "$efi" "$TARGET/kok/boot"
+  cp -r "$TARGET/kaynak/." "$TARGET/kok/boot/"
+  # Kök bölüm kendi numarasıyla aranır: takılı başka bir ankaros diskiyle karışmaz
+  id=$(sgdisk -i 2 "/dev/$disk" | sed -n 's/^Partition unique GUID: *//p')
+  [ -n "$id" ] || fail "kök bölümün numarası okunamadı"
+  sed "s/@KOK@/$id/" "$TARGET/kaynak/EFI/BOOT/kurulu.cfg" > "$TARGET/kok/boot/EFI/BOOT/grub.cfg"
+  rm -f "$TARGET/kok/boot/EFI/BOOT/kurulu.cfg"
+  umount "$TARGET/kaynak"
+  sync
+  cleanup
+  trap - EXIT
+}
+
+[ "$(id -u)" = 0 ] || fail "root yetkisi gerekir"
+if [ "${1:-}" = --listele ]; then
+  list_disks
+  exit 0
+fi
+
+echo
+echo "ankaros kurulumu"
+echo "================"
+disks=$(list_disks)
+[ -n "$disks" ] || fail "kurulabilecek disk yok (en az $((MIN_MB / 1000)) GB, kullanımda olmayan bir disk gerekir)"
+echo "Diskler:"
+echo "$disks" | while read -r name size model; do
+  echo "  $name   $((size / 1024)) GB   $model"
+done
+echo
+printf "Kurulacak diskin adını yazın (boş bırakırsanız vazgeçilir): "
+read -r disk || disk=""
+[ -n "$disk" ] || { echo "Vazgeçildi, hiçbir şey değişmedi."; exit 2; }
+echo "$disks" | cut -d ' ' -f 1 | grep -qxF -- "$disk" || fail "listede böyle bir disk yok: $disk"
+
+echo
+echo "$disk DİSKİNDEKİ HER ŞEY SİLİNECEK. Bu geri alınamaz."
+printf "Sürdürmek için büyük harflerle SİL yazın: "
+read -r answer || answer=""
+# Kurulum konsolunda Türkçe klavye olmayabilir
+[ "$answer" = "SİL" ] || [ "$answer" = "SIL" ] || { echo "Vazgeçildi, hiçbir şey değişmedi."; exit 2; }
+echo
+install_to "$disk"
+echo
+echo "Kuruldu. Kurulum diskini çıkarıp bilgisayarı yeniden başlatın."
+echo "Kullanıcı: ankaros, şifre: ankaros. İlk açılışta Ayarlar › Kullanıcı'dan değiştirin."

@@ -1,4 +1,6 @@
 # Seri konsolda giriş istemi. Oturum kapanınca yeniden başlar.
 description = Seri konsolda giriş
-exec = /sbin/getty -L console 0 vt100
+# Seri konsolu olmayan bilgisayarda konsol ekrandır (tty0): masaüstünde yazılanlar, şifreler dahil,
+# arkadaki giriş istemine de giderdi. Orada açılmaz.
+exec = /bin/sh -c 'case "$(cat /sys/class/tty/console/active)" in *tty0) exec tail -f /dev/null ;; esac; exec /sbin/getty -L console 0 vt100'
 restart = always
