@@ -1,4 +1,5 @@
 #include "appicon.h"
+#include "appimage.h"
 #include "appstore.h"
 #include "check.h"
 #include "progress.h"
@@ -149,11 +150,14 @@ static void findsIcons()
     const std::string png = pngHeader();
     const std::string svg = "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>";
 
-    // SVG, PNG'den önce gelir
+    // SVG küçük PNG'den önce, büyük PNG'den sonra gelir
     write(root / "usr/share/icons/hicolor/scalable/apps/uyg.svg", svg);
     write(root / "usr/share/icons/hicolor/48x48/apps/uyg.png", png);
     auto icon = readIcon(root, "uyg");
     CHECK(icon && icon->extension == "svg" && icon->data == svg);
+    write(root / "usr/share/icons/hicolor/128x128/apps/uyg.png", pngHeader(128, 128));
+    icon = readIcon(root, "uyg");
+    CHECK(icon && icon->data == pngHeader(128, 128));
 
     // PNG'lerden en büyüğü seçilir
     write(root / "usr/share/icons/hicolor/48x48/apps/png.png", pngHeader(48, 48));
@@ -236,6 +240,14 @@ static void findsIcons()
     write(root / "usr/share/applications/a.desktop", "[Desktop Entry]\n");
     CHECK(readRootFile(root, "/usr/share/applications/a.desktop", 64 * 1024).has_value());
     CHECK(!readRootFile(root, "/usr/share/applications/a.desktop", 4).has_value());
+    CHECK_EQ(listRootFiles(root, "/usr/share/applications", ".desktop").size(), 1u);
+    CHECK_EQ(listRootFiles(root, "usr/share/applications", ".desktop").front(), "a.desktop");
+    CHECK(listRootFiles(root, "usr/share/applications", ".png").empty());
+    CHECK(listRootFiles(root, "../", ".desktop").empty());
+    CHECK(listRootFiles(root, "yok", ".desktop").empty());
+    // Klasör bağlantısı izlenmez
+    fs::create_directory_symlink(root / "usr/share/applications", root / "bag");
+    CHECK(listRootFiles(root, "bag", ".desktop").empty());
     fs::create_symlink("/dev/zero", root / "usr/share/applications/zero.desktop");
     CHECK(!readRootFile(root, "/usr/share/applications/zero.desktop", 64 * 1024).has_value());
     fs::create_symlink(fs::path(pattern) / "gizli.png", root / "usr/share/applications/h.desktop");
@@ -286,11 +298,32 @@ static void namesIconFiles()
     CHECK(parseDesktopEntry(std::string("[Desktop Entry]\nIcon=/..\0a/x.png\n", 33)).icon.empty());
 }
 
+void cleansText()
+{
+    CHECK_EQ(cleanText("Çizim 日本 😀"), "Çizim 日本 😀");
+    CHECK_EQ(cleanText("a\tb\nc\x1b[31m\x7f"), "a b c [31m ");
+    CHECK_EQ(cleanText("a\xff"
+                       "b\xc3"),
+             "a?b?");
+    // Aşırı uzun yazım, vekil çift, C1 kontrol karakteri
+    CHECK_EQ(cleanText("\xc0\xaf"), "??");
+    CHECK_EQ(cleanText("\xed\xa0\x80"), "???");
+    CHECK_EQ(cleanText("\xc2\x9b"), " ");
+    CHECK_EQ(cleanText(std::string(300, 'a')).size(), 256u);
+    // Kesme bir harfin ortasına gelmez
+    CHECK_EQ(cleanText("aç", 2), "a");
+    const DesktopEntry entry = parseDesktopEntry("[Desktop Entry]\nType=Application\n"
+                                                 "Name=\xff\nExec=a\nStartupWMClass=\xfe\n");
+    CHECK_EQ(makeInstalledApp("p", "debian", "k", entry).name, "?");
+    CHECK_EQ(makeInstalledApp("p", "debian", "k", entry).appIds.back(), "?");
+}
+
 void knowsLayers()
 {
     CHECK_EQ(std::string(layerFor(PackageKind::Deb)->name), "debian");
     CHECK_EQ(std::string(layerFor(PackageKind::Rpm)->name), "fedora");
-    CHECK(!layerFor(PackageKind::AppImage));
+    CHECK_EQ(std::string(layerFor(PackageKind::AppImage)->name), "debian");
+    CHECK(!layerFor(PackageKind::Exe));
     CHECK(layerNamed("fedora")->kind == PackageKind::Rpm);
     CHECK(!layerNamed("arch"));
     CHECK(!layerNamed(""));
@@ -315,8 +348,90 @@ void knowsLayers()
     CHECK_EQ(added[2].name, "");
 }
 
+// 5000 baytlık bir AppImage: bölüm tablosu 1000'de, squashfs verilen yerde
+std::string fakeAppImage(uint8_t type, uint16_t machine, uint64_t lastSectionEnd, size_t squashfs)
+{
+    std::string file(5000, '\0');
+    const auto put = [&](size_t offset, uint64_t value, size_t size) {
+        for (size_t i = 0; i < size; ++i)
+            file[offset + i] = static_cast<char>(value >> (8 * i) & 0xff);
+    };
+    file.replace(0, 6,
+                 "\x7f"
+                 "ELF\x02\x01");
+    file.replace(8, 2, "AI");
+    put(10, type, 1);
+    put(18, machine, 2);
+    put(40, 1000, 8);
+    put(58, 64, 2);
+    put(60, 10, 2);
+    put(1000 + 9 * 64 + 24, 100, 8);
+    put(1000 + 9 * 64 + 32, lastSectionEnd - 100, 8);
+    file.replace(squashfs, 4, "hsqs");
+    return file;
+}
+
+AppImageInfo readFake(const std::string &file)
+{
+    const ReadAt readAt = [&file](uint64_t offset, size_t size) {
+        return offset < file.size() ? file.substr(offset, size) : std::string();
+    };
+    return readAppImage(readAt, file.size(), 183);
+}
+
+void readsAppImages()
+{
+    // Tablo sonda, son bölüm sonda
+    CHECK_EQ(readFake(fakeAppImage(2, 183, 900, 1640)).offset, 1640u);
+    CHECK_EQ(readFake(fakeAppImage(2, 183, 2000, 2000)).offset, 2000u);
+    CHECK(readFake(fakeAppImage(2, 183, 900, 1640)).error.empty());
+    // Eski tür, başka işlemci, squashfs yerinde değil, dosya dışını gösteren bölüm
+    CHECK(!readFake(fakeAppImage(1, 183, 900, 1640)).error.empty());
+    CHECK(!readFake(fakeAppImage(2, 62, 900, 1640)).error.empty());
+    CHECK(!readFake(fakeAppImage(2, 183, 900, 3000)).error.empty());
+    CHECK_EQ(readFake(fakeAppImage(2, 183, ~0ull, 1640)).offset, 1640u);
+    const std::string good = fakeAppImage(2, 183, 900, 1640);
+    for (const size_t size : {0, 10, 63, 64, 1000, 1600, 1640, 1642})
+        CHECK(!readFake(good.substr(0, size)).error.empty());
+    std::string table = good;
+    table.replace(40, 8, std::string(8, '\xff'));
+    CHECK(!readFake(table).error.empty());
+    CHECK(!readFake(std::string(5000, 'x')).error.empty());
+
+    CHECK_EQ(appImageTitle("/ev/Obsidian-1.9.2-arm64.AppImage"), "Obsidian");
+    CHECK_EQ(appImageTitle("LM-Studio-0.3.5-arm64.AppImage"), "LM-Studio");
+    CHECK_EQ(appImageTitle("nvim-linux-arm64.appimage"), "nvim");
+    CHECK_EQ(appImageTitle("OpenRGB_v0.9_aarch64.AppImage"), "OpenRGB");
+    CHECK_EQ(appImageTitle("7zip.AppImage"), "7zip");
+    CHECK_EQ(appImageTitle(".AppImage"), "AppImage");
+    CHECK_EQ(appImagePackage("/ev/LM Studio-0.3.5.AppImage"), "lm-studio.appimage");
+    CHECK_EQ(appImagePackage("../..AppImage"), "");
+    CHECK(validPackageName(appImagePackage("Obsidian-1.AppImage"), PackageKind::Deb));
+    CHECK(isAppImagePackage("obsidian.appimage"));
+    CHECK(!isAppImagePackage("obsidian"));
+    CHECK(!isAppImagePackage(".appimage"));
+
+    CHECK(appImagePackage("Çizim.AppImage") != appImagePackage("Şizim.AppImage"));
+    CHECK(validPackageName(appImagePackage("Çizim.AppImage"), PackageKind::Deb));
+
+    CHECK_EQ(appImageCommand("AppRun --no-sandbox %U", "/a"), "env APPDIR=/a /a/AppRun %U");
+    CHECK_EQ(appImageCommand("", "/a"), "env APPDIR=/a /a/AppRun");
+    CHECK_EQ(appImageCommand("env GDK_BACKEND=x11 uygulama --x", "/a"),
+             "env APPDIR=/a GDK_BACKEND=x11 /a/AppRun --x");
+    CHECK_EQ(appImageCommand("\"/opt/Benim App/app\" --x \"iki söz\"", "/a"),
+             "env APPDIR=/a /a/AppRun --x \"iki söz\"");
+    CHECK_EQ(appImageCommand("\"/opt/yarim --x", "/a"), "env APPDIR=/a /a/AppRun");
+    CHECK_EQ(parseDesktopEntry("[Desktop Entry]\nX-AppImage-Version=1.9.2\n").version, "1.9.2");
+}
+
 void readsProgress()
 {
+    CHECK_EQ(plainPercent("42").value_or(-1), 42);
+    CHECK_EQ(plainPercent("  7%").value_or(-1), 7);
+    CHECK(!plainPercent("101"));
+    CHECK(!plainPercent("-1"));
+    CHECK(!plainPercent(""));
+    CHECK(!plainPercent("12 dosya"));
     CHECK_EQ(dnfPercent("[ 63/104] ilbc-0:3.0.4-21.fc45  100% | 99.5 KiB/s").value_or(-1), 60);
     CHECK_EQ(dnfPercent("[104/104] Toplam 100% |").value_or(-1), 100);
     CHECK(!dnfPercent("[5/0] x"));
@@ -353,7 +468,9 @@ void readsProgress()
 
 int main()
 {
+    cleansText();
     knowsLayers();
+    readsAppImages();
     readsProgress();
     recognizesPackages();
     readsDesktopFiles();

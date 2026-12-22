@@ -1,7 +1,7 @@
 #!/bin/sh
 # ank: başka sistemlerin uygulamaları için komut satırı (docs/katmanlar.md, karar 0016).
 #
-#   ank kur DOSYA                       .deb ya da .rpm paketini kurar, başlat panelinde görünür
+#   ank kur DOSYA                       .deb, .rpm ya da AppImage kurar, başlat panelinde görünür
 #   ank kaldir PAKET                    ank ile kurulan paketi kaldırır (iki katmanda da varsa:
 #                                       fedora/PAKET)
 #   ank liste                           ank ile kurulan paketler

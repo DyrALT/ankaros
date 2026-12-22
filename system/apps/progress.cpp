@@ -91,6 +91,23 @@ std::optional<int> dnfPercent(std::string_view line)
     return static_cast<int>(static_cast<long long>(done) * 100 / total);
 }
 
+std::optional<int> plainPercent(std::string_view line)
+{
+    while (!line.empty() && line.front() == ' ')
+        line.remove_prefix(1);
+    if (!line.empty() && line.back() == '%')
+        line.remove_suffix(1);
+    if (line.empty() || line.size() > 3)
+        return std::nullopt;
+    int value = 0;
+    for (const char c : line) {
+        if (c < '0' || c > '9')
+            return std::nullopt;
+        value = value * 10 + (c - '0');
+    }
+    return value <= 100 ? std::optional<int>(value) : std::nullopt;
+}
+
 std::string shortPackageName(std::string_view path)
 {
     const size_t slash = path.rfind('/');

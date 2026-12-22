@@ -53,7 +53,7 @@ Item {
                     : failed ? Format.shortError(Packages.failure.message)
                     : modelData.installed
                         ? Format.join([qsTr("%1 uygulama").arg(modelData.count), Format.size(modelData.size)])
-                        : qsTr("%1 paketleri için").arg(Format.layerFiles(modelData.id))
+                        : qsTr("%1 için").arg(Format.layerFiles(modelData.id))
                 progress: active ? root.job.percent : -2
                 progressLabel: active ? Format.join([root.job.percent >= 0 ? "%" + root.job.percent : "",
                                                      Format.step(root.job)]) : ""

@@ -13,10 +13,11 @@ QtObject {
         { package: "code", name: "Visual Studio Code", layer: "Debian 13", layerId: "debian", version: "1.151.1", size: 421888, launchable: true },
         { package: "gimp", name: "GIMP", layer: "Debian 13", layerId: "debian", version: "3.0.4", size: 141312, launchable: true },
         { package: "ripgrep", name: "ripgrep", layer: "Debian 13", layerId: "debian", version: "14.1.1", size: 5120, launchable: false },
-        { package: "gimp", name: "GIMP", layer: "Fedora 45", layerId: "fedora", version: "3.0.6-2", size: 150112, launchable: true }
+        { package: "gimp", name: "GIMP", layer: "Fedora 45", layerId: "fedora", version: "3.0.6-2", size: 150112, launchable: true },
+        { package: "defter.appimage", name: "Defter", layer: "Debian 13", layerId: "debian", version: "0.8", size: 92160, launchable: true }
     ]
     property var layers: [
-        { id: "debian", title: "Debian 13", installed: true, count: 3, size: 1363148 },
+        { id: "debian", title: "Debian 13", installed: true, count: 4, size: 1363148 },
         { id: "fedora", title: "Fedora 45", installed: false, count: 0, size: 0 }
     ]
     property var job: ({})
@@ -39,17 +40,19 @@ QtObject {
             { path: "/home/ankaros/İndirilenler/obsidian_1.9.2_arm64.deb", name: "obsidian_1.9.2_arm64.deb", folder: "İndirilenler", size: 100352 },
             { path: "/home/ankaros/İndirilenler/zoom_arm64.deb", name: "zoom_arm64.deb", folder: "İndirilenler", size: 188416 },
             { path: "/home/ankaros/İndirilenler/kalem-2.4-1.aarch64.rpm", name: "kalem-2.4-1.aarch64.rpm", folder: "İndirilenler", size: 40960 },
+            { path: "/home/ankaros/İndirilenler/Cetvel-3.1-arm64.AppImage", name: "Cetvel-3.1-arm64.AppImage", folder: "İndirilenler", size: 81920 },
             { path: "/home/ankaros/eski_amd64.deb", name: "eski_amd64.deb", folder: "Ev klasörü", size: 2048 }
         ];
     }
 
     function info(path) {
         const name = path.split("/").pop().split(/_|-\d/)[0];
+        const appImage = path.endsWith(".AppImage");
         return {
             package: name,
-            version: "1.9.2",
-            maintainer: "Örnek Yayıncı",
-            size: 312000,
+            version: appImage ? "3.1" : "1.9.2",
+            maintainer: appImage ? "" : "Örnek Yayıncı",
+            size: appImage ? 81920 : 312000,
             layer: path.endsWith(".rpm") ? "fedora" : "debian",
             error: name === "eski" ? qsTr("Bu paket amd64 işlemciler için, bu bilgisayar arm64") : ""
         };

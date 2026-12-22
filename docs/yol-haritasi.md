@@ -77,7 +77,7 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 - [x] F: Paket Merkezi ([paket-merkezi.md](paket-merkezi.md))
 - [x] G: XWayland ([xwayland.md](xwayland.md)): xwayland-satellite ile, ilk X11 uygulamasında başlar
 - [x] H1: Fedora katmanı (`.rpm`)
-- [ ] H2: AppImage
+- [x] H2: AppImage
 - [ ] `v0.6.0`
 
 ## Faz 6: x86_64 ve Windows uygulamaları (`v0.7.0`)

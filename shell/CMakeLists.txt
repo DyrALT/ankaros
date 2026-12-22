@@ -64,6 +64,12 @@ if(ANKAROS_SHELL_TESTS)
     target_include_directories(rpmpackage_test PRIVATE qml/Ankaros/System)
     target_link_libraries(rpmpackage_test PRIVATE Qt6::Core)
     add_test(NAME rpmpackage_test COMMAND rpmpackage_test)
+    # AppImage başlığı ve dosya adı (Paket Merkezi)
+    add_executable(appimagefile_test qml/Ankaros/System/appimagefile_test.cpp
+        qml/Ankaros/System/appimagefile.cpp)
+    target_include_directories(appimagefile_test PRIVATE qml/Ankaros/System)
+    target_link_libraries(appimagefile_test PRIVATE Qt6::Core)
+    add_test(NAME appimagefile_test COMMAND appimagefile_test)
     # Vurgu renginin hesabı (karar 0020)
     add_executable(accentcolor_test qml/Ankaros/UI/accentcolor_test.cpp
         qml/Ankaros/UI/accentcolor.cpp)

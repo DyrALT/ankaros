@@ -4,6 +4,7 @@
 // servis o sırada ilerlemeyi izleyenlere (Paket Merkezi) yayınlar. Aynı anda tek iş çalışır.
 #include "accounts.h"
 #include "appicon.h"
+#include "appimage.h"
 #include "appstore.h"
 #include "control.h"
 #include "layer.h"
@@ -20,12 +21,14 @@
 #include <fstream>
 #include <functional>
 #include <optional>
+#include <poll.h>
 #include <pwd.h>
 #include <signal.h>
 #include <sstream>
 #include <string>
 #include <sys/epoll.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <utility>
@@ -174,8 +177,10 @@ int run(const std::vector<std::string> &arguments, std::string *output = nullptr
 
 // Komutu çalıştırır, çıktısını satır satır verir (curl'ün çubuğu gibi \r ile yenilenen satırlar da
 // ayrı sayılır). onLine satırı ilerleme olarak tanırsa true döner, diğer satırlar günlüğe yazılır.
+// keepGoing verilmişse yarım saniyede bir sorulur, false dönerse komut öldürülür.
 int runWatched(const std::vector<std::string> &arguments,
-               const std::function<bool(const std::string &)> &onLine)
+               const std::function<bool(const std::string &)> &onLine,
+               const std::function<bool()> &keepGoing = {})
 {
     int pipeFds[2] = {-1, -1};
     if (pipe2(pipeFds, O_CLOEXEC) != 0)
@@ -194,7 +199,18 @@ int runWatched(const std::vector<std::string> &arguments,
     };
     char buffer[4096];
     ssize_t n;
-    while (pid > 0 && (n = read(pipeFds[0], buffer, sizeof buffer)) > 0) {
+    while (pid > 0) {
+        if (keepGoing) {
+            if (!keepGoing()) {
+                kill(pid, SIGKILL);
+                break;
+            }
+            pollfd ready = {pipeFds[0], POLLIN, 0};
+            if (poll(&ready, 1, 500) == 0)
+                continue;
+        }
+        if ((n = read(pipeFds[0], buffer, sizeof buffer)) <= 0)
+            break;
         for (ssize_t i = 0; i < n; ++i) {
             if (buffer[i] == '\n' || buffer[i] == '\r')
                 flush();
@@ -327,9 +343,8 @@ bool saveRegistry(const std::vector<InstalledApp> &apps)
 // Katmandaki simgeyi veri diskine kopyalar ve yolunu döner. Simge yoksa, güvenli değilse ya da
 // yazılamazsa boş döner (uygulama simgesiz kurulur).
 std::string storeIcon(const LayerInfo &layer, const std::string &package, const std::string &id,
-                      const std::string &icon)
+                      const std::optional<IconFile> &file)
 {
-    const std::optional<IconFile> file = readIcon(layerRoot(layer.name), icon);
     if (!file)
         return {};
     if (mkdir(iconDirectory, 0755) != 0 && errno != EEXIST) {
@@ -399,7 +414,7 @@ std::vector<InstalledApp> readPackageApps(const LayerInfo &layer, const std::str
         InstalledApp app = makeInstalledApp(package, layer.name, id, entry);
         if (app.name.empty())
             continue;
-        app.icon = storeIcon(layer, package, id, entry.icon);
+        app.icon = storeIcon(layer, package, id, readIcon(layerRoot(layer.name), entry.icon));
         apps.push_back(std::move(app));
     }
     if (apps.empty())
@@ -410,12 +425,10 @@ std::vector<InstalledApp> readPackageApps(const LayerInfo &layer, const std::str
 std::string unsupported(PackageKind kind)
 {
     switch (kind) {
-    case PackageKind::AppImage:
-        return "AppImage henüz desteklenmiyor, şimdilik .deb ve .rpm kurulur";
     case PackageKind::Exe:
         return "Windows programları henüz desteklenmiyor";
     default:
-        return "Bilinmeyen paket türü, şimdilik .deb ve .rpm kurulur";
+        return "Bilinmeyen paket türü, .deb, .rpm ve AppImage kurulur";
     }
 }
 
@@ -451,31 +464,15 @@ std::string packageProblem(const std::string &path)
 
 // Aşağıdaki işler alt süreçte çalışır. Hata mesajını döner, başarılıysa boş.
 
-std::string installCopied(const LayerInfo &layer, const std::string &target, Stages &stages)
+// Paketin kayıtlarını yenileriyle değiştirir, kullanıcıya yazılacak satırları bildirir
+std::string registerApps(const LayerInfo &layer, const std::string &package,
+                         std::vector<InstalledApp> added)
 {
-    const std::string package = packageNameOf(layer, target);
-    if (!validPackageName(package, layer.kind))
-        return "Geçerli bir paket değil";
-
-    stages.next("Hazırlanıyor", false);
-    if (!repair(layer))
-        return "Yarım kalan kurulum tamamlanamadı" + logHint;
-    stages.next("İndiriliyor", true);
-    // Eskimiş listeyle depoda artık olmayan sürümler istenir. İnternet yoksa eldeki listeyle
-    // denenir.
-    refreshLists(layer);
-    if (runManager(layer, {"install", downloadOnly(layer), target}, stages) != 0)
-        return "Paket ya da bağımlılıkları indirilemedi" + logHint;
-    stages.next("Kuruluyor", false);
-    if (runManager(layer, {"install", target}, stages) != 0)
-        return "Paket kurulamadı" + logHint;
-
     std::vector<InstalledApp> apps = loadRegistry();
     const std::vector<InstalledApp> before = apps;
     std::erase_if(apps, [&](const InstalledApp &app) {
         return app.package == package && app.layer == layer.name;
     });
-    std::vector<InstalledApp> added = readPackageApps(layer, package);
     makeNamesUnique(added, apps, layer.title);
     for (const InstalledApp &app : added) {
         apps.push_back(app);
@@ -490,17 +487,272 @@ std::string installCopied(const LayerInfo &layer, const std::string &target, Sta
     return {};
 }
 
+std::string installCopied(const LayerInfo &layer, const std::string &target, Stages &stages)
+{
+    const std::string package = packageNameOf(layer, target);
+    if (!validPackageName(package, layer.kind))
+        return "Geçerli bir paket değil";
+    // Bu ek AppImage'lara ayrılmıştır, kaldırırken nasıl kurulduğunu belirler
+    if (isAppImagePackage(package))
+        return "Bu adla paket kurulamaz: " + package;
+
+    stages.next("Hazırlanıyor", false);
+    if (!repair(layer))
+        return "Yarım kalan kurulum tamamlanamadı" + logHint;
+    stages.next("İndiriliyor", true);
+    // Eskimiş listeyle depoda artık olmayan sürümler istenir. İnternet yoksa eldeki listeyle
+    // denenir.
+    refreshLists(layer);
+    if (runManager(layer, {"install", downloadOnly(layer), target}, stages) != 0)
+        return "Paket ya da bağımlılıkları indirilemedi" + logHint;
+    stages.next("Kuruluyor", false);
+    if (runManager(layer, {"install", target}, stages) != 0)
+        return "Paket kurulamadı" + logHint;
+
+    return registerApps(layer, package, readPackageApps(layer, package));
+}
+
+// AppImage'ların sistemde hazır beklediği, içlerinde taşımadığı kütüphaneler (AppImage projesinin
+// excludelist'i ve Electron'un istedikleri) ve unsquashfs. İlk AppImage'da yaklaşık 70 MB
+// indirilir.
+const std::vector<std::string> appImageLibraries = {
+    "squashfs-tools",   "libgtk-3-0t64",   "libnss3",
+    "libasound2t64",    "libgbm1",         "libcups2t64",
+    "libsecret-1-0",    "libnotify4",      "libxss1",
+    "libxtst6",         "libgl1",          "libegl1",
+    "libopengl0",       "libgl1-mesa-dri", "libxkbcommon-x11-0",
+    "libxcb-cursor0",   "libxcb-icccm4",   "libxcb-keysyms1",
+    "libxcb-xinerama0", "libxcb-shape0",   "libxcb-xkb1",
+    "libxcb-dri2-0",    "libsm6",          "libusb-1.0-0",
+    "libgpg-error0",    "libgmp10",        "fonts-dejavu-core",
+    "xdg-utils",        "dbus-x11"};
+
+// Açılan AppImage'lar katmanın içinde buradadır: <paket>/icerik ve <paket>/bilgi (sürüm, KiB)
+constexpr const char *appImageDirectory = "/opt/ankaros/";
+
+// ankaros'ta systemd çalışmaz ama katmanda programları vardır. Bazı AppImage'lar (KeePassXC)
+// systemd-run bulunca kendilerini onunla başlatır: karşılığı seçenekleri atlar, komutu çalıştırır.
+constexpr const char *systemdRunShim = R"(#!/bin/sh
+# ankaros: systemd yok, komut doğrudan çalıştırılır (docs/katmanlar.md)
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --) shift; break ;;
+    -p | -u | -E | -M | -H | --unit | --slice | --property | --setenv | --description | --uid | --gid | --nice | --working-directory) shift 2 || exit 1 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || exit 1
+exec "$@"
+)";
+
+bool hasFreeSpace()
+{
+    constexpr uint64_t reserve = 512ull * 1024 * 1024;
+    struct statvfs info = {};
+    return statvfs(std::string(layersDirectory).c_str(), &info) != 0 ||
+           uint64_t(info.f_bavail) * info.f_frsize > reserve;
+}
+
+uint16_t elfMachine()
+{
+#if defined(__aarch64__)
+    return 183;
+#else
+    return 62;
+#endif
+}
+
+// Açılmış AppImage'ın kaydı. .desktop dosyası olmayanlar dosya adıyla görünür.
+std::vector<InstalledApp> readAppImageApp(const LayerInfo &layer, const std::string &package,
+                                          const std::string &title, std::string &version)
+{
+    const std::string inside = appImageDirectory + package + "/icerik";
+    const std::string root = layerRoot(layer.name) + inside;
+    DesktopEntry entry;
+    std::string id = title;
+    entry.name = title;
+    entry.application = true;
+    // Kökteki dosya çoğunlukla usr/share/applications'taki aynı adlı dosyaya bağlantıdır. Bağlantı
+    // izlenmez, adı kullanılır. Görünür ilk uygulama seçilir, yoksa ilk okunabilen.
+    const std::string applications = "usr/share/applications";
+    std::vector<std::string> candidates = listRootFiles(root, "", ".desktop");
+    const std::vector<std::string> others = listRootFiles(root, applications, ".desktop");
+    candidates.insert(candidates.end(), others.begin(), others.end());
+    bool found = false;
+    for (const std::string &file : candidates) {
+        std::optional<std::string> text = readRootFile(root, file, maxDesktopSize);
+        if (!text)
+            text = readRootFile(root, applications + '/' + file, maxDesktopSize);
+        if (!text)
+            continue;
+        const DesktopEntry current = parseDesktopEntry(*text);
+        const bool visible =
+            current.application && !current.hidden && !current.terminal && !current.name.empty();
+        if (found && !visible)
+            continue;
+        entry = current;
+        id = file.substr(0, file.size() - std::strlen(".desktop"));
+        found = true;
+        if (visible)
+            break;
+    }
+    version = cleanText(entry.version, 64);
+    // Exec paketin içindeki programı adıyla verir, AppImage'ın girişi ise AppRun'dır
+    entry.exec = appImageCommand(entry.exec, inside);
+    InstalledApp app = makeInstalledApp(package, layer.name, id, entry);
+    if (!app.name.empty()) {
+        std::optional<IconFile> icon;
+        if (entry.icon.find('/') == std::string::npos) {
+            icon = readIcon(root, entry.icon);
+            for (const char *extension : {".svg", ".png"}) {
+                if (!icon)
+                    icon = readIcon(root, '/' + entry.icon + extension);
+            }
+        }
+        app.icon = storeIcon(layer, package, id, icon);
+    }
+    return {app};
+}
+
+// AppImage'ı katmanda açar. Dosya hiç çalıştırılmaz (kendi --appimage-extract'i de), içeriğini
+// yetkisiz bir kullanıcı açar: unsquashfs'teki bir hata ya da setuid dosyalar root yetkisi vermez.
+std::string installAppImage(const LayerInfo &layer, const std::string &target,
+                            const std::string &path, Stages &stages)
+{
+    std::ifstream file(target, std::ios::binary);
+    const ReadAt readAt = [&file](uint64_t offset, size_t size) {
+        std::string data(size, '\0');
+        file.clear();
+        file.seekg(static_cast<std::streamoff>(offset));
+        file.read(data.data(), static_cast<std::streamsize>(size));
+        data.resize(static_cast<size_t>(std::max<std::streamsize>(file.gcount(), 0)));
+        return data;
+    };
+    std::error_code sizeError;
+    const uint64_t size = std::filesystem::file_size(target, sizeError);
+    const AppImageInfo info = readAppImage(readAt, sizeError ? 0 : size, elfMachine());
+    if (!info.error.empty())
+        return info.error;
+    const std::string package = appImagePackage(path);
+    if (!validPackageName(package, PackageKind::Deb))
+        return "Dosyanın adından uygulama adı çıkarılamadı, dosyayı yeniden adlandırın";
+
+    stages.next("Hazırlanıyor", false);
+    if (!repair(layer))
+        return "Yarım kalan kurulum tamamlanamadı" + logHint;
+    std::vector<std::string> check = {"dpkg", "-s"};
+    std::vector<std::string> download = {"install", "--no-install-recommends", downloadOnly(layer)};
+    std::vector<std::string> install = {"install", "--no-install-recommends"};
+    for (std::vector<std::string> *command : {&check, &download, &install})
+        command->insert(command->end(), appImageLibraries.begin(), appImageLibraries.end());
+    // Kütüphaneler ilk AppImage'da kurulur, sonrakilerde internet gerekmez
+    std::string ignored;
+    const bool ready = runInLayer(layer, check, &ignored) == 0;
+    stages.next("İndiriliyor", true);
+    if (!ready) {
+        refreshLists(layer);
+        if (runManager(layer, download, stages) != 0)
+            return "Gerekli kütüphaneler indirilemedi" + logHint;
+    }
+    stages.next("Kuruluyor", false);
+    if (!ready && runManager(layer, install, stages) != 0)
+        return "Gerekli kütüphaneler kurulamadı" + logHint;
+
+    const std::string final = appImageDirectory + package;
+    const std::string work = std::string(appImageDirectory) + ".yeni";
+    const std::string content = work + "/icerik";
+    if (runInLayer(layer, {"sh", "-c",
+                           "rm -rf \"$1\" && mkdir -p \"$1/icerik\" && "
+                           "chown nobody:nogroup \"$1/icerik\" && "
+                           "printf %s \"$2\" > /usr/local/bin/systemd-run && "
+                           "chmod 755 /usr/local/bin/systemd-run",
+                           "sh", work, systemdRunShim}) != 0)
+        return "AppImage açılamadı" + logHint;
+    // Düşmanca bir squashfs küçük bir dosyadan yüzlerce GB açılabilir: aşama durdurulabilir ve
+    // diskte hep boş yer bırakılır. Ayrı süreç ad alanı: açıcı bitince geride süreç kalamaz.
+    stages.next("Açılıyor", true);
+    bool full = false;
+    const std::vector<std::string> extract = {"unshare",
+                                              "--pid",
+                                              "--fork",
+                                              "--kill-child",
+                                              "setpriv",
+                                              "--reuid=nobody",
+                                              "--regid=nogroup",
+                                              "--clear-groups",
+                                              "--no-new-privs",
+                                              "unsquashfs",
+                                              "-percentage",
+                                              "-no-xattrs",
+                                              "-f",
+                                              "-d",
+                                              content,
+                                              "-o",
+                                              std::to_string(info.offset),
+                                              target};
+    bool opened = runWatched(
+                      inLayer(layer, extract),
+                      [&](const std::string &line) {
+                          const std::optional<int> percent = plainPercent(line);
+                          if (percent)
+                              stages.percent(*percent);
+                          return percent.has_value();
+                      },
+                      [&] {
+                          full = !hasFreeSpace();
+                          return !full;
+                      }) == 0;
+    // Buradan sonrası yarıda kesilmez
+    stages.next("Tamamlanıyor", false);
+    // Dosyalar artık root'un: uygulamalar kendi programlarını değiştiremez. Eski sürüm ancak yenisi
+    // hazır olunca silinir.
+    opened = opened && runInLayer(layer, {"sh", "-c",
+                                          "test -e \"$1/icerik/AppRun\" && "
+                                          "chown -hR root:root \"$1/icerik\" && "
+                                          "chmod -R u+rwX,go+rX,go-w,a-s \"$1/icerik\" && "
+                                          "rm -rf \"$2\" && mv \"$1\" \"$2\"",
+                                          "sh", work, final}) == 0;
+    if (!opened) {
+        runInLayer(layer, {"rm", "-rf", work});
+        return full ? "Diskte yeterli yer yok" : "AppImage açılamadı" + logHint;
+    }
+
+    std::string version;
+    const std::vector<InstalledApp> apps =
+        readAppImageApp(layer, package, appImageTitle(path), version);
+    std::string used;
+    runInLayer(layer, {"du", "-sk", final}, &used);
+    writeFile(layerRoot(layer.name) + final + "/bilgi",
+              version + '\t' + used.substr(0, used.find_first_of("\t ")) + '\n');
+    const std::vector<InstalledApp> known = loadRegistry();
+    const std::string error = registerApps(layer, package, apps);
+    // Kaydı olmayan dosyalar listede görünmez, kaldırılamazdı
+    if (!error.empty() && std::none_of(known.begin(), known.end(), [&](const InstalledApp &app) {
+            return app.package == package && app.layer == layer.name;
+        }))
+        runInLayer(layer, {"rm", "-rf", final});
+    return error;
+}
+
 std::string install(const LayerInfo &layer, const std::string &path)
 {
     const bool needsLayer = !layerInstalled(layer);
-    Stages stages(needsLayer ? 4 : 3);
+    // AppImage'ın iki aşaması fazla: açma ve tamamlama
+    const int extra = packageKind(path) == PackageKind::AppImage ? 2 : 0;
+    Stages stages((needsLayer ? 4 : 3) + extra);
     if (needsLayer && installLayer(layer, stages) != 0)
         return std::string(layer.title) + " katmanı kurulamadı" + logHint;
-    const std::string name = layer.kind == PackageKind::Deb ? "paket.deb" : "paket.rpm";
+    const PackageKind kind = packageKind(path);
+    const std::string name = kind == PackageKind::Deb   ? "paket.deb"
+                             : kind == PackageKind::Rpm ? "paket.rpm"
+                                                        : "paket.appimage";
     std::string directory;
     std::string error = copyToTemporary(path, name, directory);
     if (error.empty())
-        error = installCopied(layer, directory + '/' + name, stages);
+        error = kind == PackageKind::AppImage
+                    ? installAppImage(layer, directory + '/' + name, path, stages)
+                    : installCopied(layer, directory + '/' + name, stages);
     if (!directory.empty()) {
         std::error_code ignored;
         std::filesystem::remove_all(directory, ignored);
@@ -528,7 +780,10 @@ std::string remove(const LayerInfo &layer, const std::string &package)
     const std::vector<std::string> arguments =
         layer.kind == PackageKind::Deb ? std::vector<std::string>{"purge", "--autoremove", package}
                                        : std::vector<std::string>{"remove", package};
-    if (runManager(layer, arguments, stages) != 0)
+    const bool removed = isAppImagePackage(package)
+                             ? runInLayer(layer, {"rm", "-rf", appImageDirectory + package}) == 0
+                             : runManager(layer, arguments, stages) == 0;
+    if (!removed)
         return "Paket kaldırılamadı" + logHint;
     const std::string error = forget(
         [&](const InstalledApp &app) { return app.package == package && app.layer == layer.name; });
@@ -615,6 +870,11 @@ std::string firstLine(const std::string &text)
     return text.substr(0, text.find_first_of("\r\n\t"));
 }
 
+std::string firstRow(const std::string &text)
+{
+    return text.substr(0, text.find_first_of("\r\n"));
+}
+
 // Bir katmanın ve paketlerinin satırları. Sürüm ve boyut katmanın paket yöneticisinden gelir.
 void appendLayer(const LayerInfo &layer, const std::vector<InstalledApp> &apps)
 {
@@ -644,10 +904,20 @@ void appendLayer(const LayerInfo &layer, const std::vector<InstalledApp> &apps)
                                       "%{NAME}\\t%{VERSION}-%{RELEASE}\\t%{LONGSIZE}\\n"};
     if (deb)
         query = {"dpkg-query", "-W", "-f", "${Package}\\t${Version}\\t${Installed-Size}\\n"};
-    for (const auto &entry : packages)
-        query.push_back(entry.first);
     std::string output;
-    runInLayer(layer, query, &output);
+    const size_t fixed = query.size();
+    for (const auto &entry : packages) {
+        if (!isAppImagePackage(entry.first))
+            query.push_back(entry.first);
+        else
+            output += entry.first + '\t' +
+                      firstRow(readRootFile(layerRoot(layer.name),
+                                            appImageDirectory + entry.first + "/bilgi", 4096)
+                                   .value_or("\t")) +
+                      '\n';
+    }
+    if (query.size() > fixed)
+        runInLayer(layer, query, &output);
     for (const auto &[package, name] : packages) {
         std::string version;
         std::string size;
@@ -741,13 +1011,19 @@ void finishJob()
 {
     epoll_ctl(epollFd, EPOLL_CTL_DEL, job.fd, nullptr);
     close(job.fd);
+    // Ad alanının ilk süreci SIGTERM'i yok sayar, durdurulan açıcı bir süre daha yazabilirdi.
+    // Temizlikten önce grupta kimse kalmamalı.
+    kill(-job.pid, SIGKILL);
     waitFor(job.pid);
+    for (int i = 0; i < 100 && kill(-job.pid, 0) == 0; ++i)
+        usleep(20'000);
     // Yarıda ölen sürecin bıraktıkları
     std::error_code ignored;
     if (!job.temporary.empty())
         std::filesystem::remove_all(job.temporary, ignored);
     std::filesystem::remove_all(std::filesystem::path(layersDirectory) / (".indirme-" + job.layer),
                                 ignored);
+    std::filesystem::remove_all(layerRoot(job.layer) + appImageDirectory + ".yeni", ignored);
     ControlServer::Reply reply = job.reply;
     if (job.stopped && !reply.error.empty())
         reply.error = "Durduruldu";
@@ -855,8 +1131,10 @@ ControlServer::Reply handleJobCommand(const std::string &name, std::string targe
         if (!reply.error.empty())
             return reply;
         const LayerInfo &layer = *layerFor(packageKind(target));
-        return startJob(name, shortPackageName(target), layer, uid,
-                        [&] { return install(layer, target); });
+        const bool appImage = packageKind(target) == PackageKind::AppImage;
+        return startJob(name,
+                        appImage ? cleanText(appImageTitle(target)) : shortPackageName(target),
+                        layer, uid, [&] { return install(layer, target); });
     }
     if (name == "kaldir") {
         const LayerInfo *layer = findInstalled(target, reply.error);
