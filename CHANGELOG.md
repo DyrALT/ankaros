@@ -14,6 +14,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
   başlat panelinde görünüyor. arm64'te x86 ve x64 programları çevrilerek çalışıyor. Programlar kullanıcının
   yetkisiyle açılıyor, root kullanılmıyor ([docs/windows.md](docs/windows.md),
   [karar 0021](docs/kararlar/0021-windows-katmani.md)).
+- Kurulum diski: `ankaros-kurulum.img` USB bellekten UEFI ile açılıyor, ankaros kurmadan denenebiliyor ya da
+  diske kurulabiliyor. NVMe, SATA, USB ve eMMC sürücüleri eklendi. Gerçek bilgisayarda henüz denenmedi
+  ([docs/kurulum.md](docs/kurulum.md), [karar 0022](docs/kararlar/0022-kurulum-diski.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Düzeltildi

@@ -88,5 +88,8 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 
 ## Faz 7: Dağıtım (`v0.8.0`)
 
-- [ ] Kurulum programı
-- [ ] ISO imajı, gerçek donanımda test
+- [x] Kurulum programı: metin ekranında ([kurulum.md](kurulum.md), [karar 0022](kararlar/0022-kurulum-diski.md))
+- [x] USB'den açılan kurulum imajı (ISO yerine `.img`)
+- [ ] Gerçek donanımda test
+- [ ] Intel ve AMD ekran kartı sürücüleri, firmware, kablosuz ağ
+- [ ] Kurulu sistemi güncelleme

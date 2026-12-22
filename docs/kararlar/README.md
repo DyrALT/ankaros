@@ -30,3 +30,4 @@ kayıt değiştirilmez. Karar değişirse yeni bir kayıt yazılır ve eskisinin
 | [0019](0019-xwayland-satellite.md) | X11 uygulamaları için xwayland-satellite | Kabul edildi |
 | [0020](0020-vurgu-rengi.md) | Vurgu rengi duvar kağıdından türetilir ya da kullanıcı seçer | Kabul edildi |
 | [0021](0021-windows-katmani.md) | Windows programları için Wine katmanı, arm64'te Hangover ile | Kabul edildi |
+| [0022](0022-kurulum-diski.md) | Kurulum diski: UEFI, GRUB ve metin ekranında kurulum aracı | Kabul edildi |

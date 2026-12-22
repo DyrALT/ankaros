@@ -31,10 +31,12 @@ if [ -z "$WAYLAND_DISPLAY" ] && [ "$(uname -m)" = x86_64 ]; then
   ankaros_val=$(sed -n 's/.*\(^\|[[:space:]]\)ankaros\.mode=\([^[:space:]]*\).*/\2/p' /proc/cmdline 2>/dev/null)
   if printf '%s' "$ankaros_val" | grep -Eq '^[0-9]{3,5}x[0-9]{3,5}$'; then ankaros_mode="$ankaros_val"; fi
   ankaros_kms=/etc/ankaros/kms.json
-  if [ -d "$XDG_RUNTIME_DIR" ] && printf '{"device":"/dev/dri/card0","hwcursor":true,"outputs":[{"name":"Virtual1","mode":"%s"}]}\n' \
-      "$ankaros_mode" > "$XDG_RUNTIME_DIR/kms.json" 2>/dev/null; then
+  # UEFI'nin ekranı (simpledrm) sonra yerini asıl sürücüye bırakınca kartın numarası değişebilir
+  ankaros_kart=$(find /dev/dri -name 'card*' 2>/dev/null | sort | head -n 1)
+  if [ -d "$XDG_RUNTIME_DIR" ] && printf '{"device":"%s","hwcursor":true,"outputs":[{"name":"Virtual1","mode":"%s"}]}\n' \
+      "${ankaros_kart:-/dev/dri/card0}" "$ankaros_mode" > "$XDG_RUNTIME_DIR/kms.json" 2>/dev/null; then
     ankaros_kms="$XDG_RUNTIME_DIR/kms.json"
   fi
   [ -f "$ankaros_kms" ] && export QT_QPA_EGLFS_KMS_CONFIG="$ankaros_kms"
-  unset ankaros_mode ankaros_val ankaros_kms
+  unset ankaros_mode ankaros_val ankaros_kms ankaros_kart
 fi
