@@ -64,7 +64,7 @@ Ayrıntılı plan: [faz-3-plani.md](faz-3-plani.md)
 Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md)
 
 - [x] A: Ses (PipeWire) ve D-Bus ([ses.md](ses.md)): imaj derlendi, QEMU'da ses aygıtı ve wpctl denendi; arayüz (kaydırıcı, sessiz düğmesi, simge) ekranda denendi
-- [x] B: Compositor'ın eksik Wayland protokolleri ([wayland-protokolleri.md](wayland-protokolleri.md)). VS Code denemesi kaldı
+- [x] B: Compositor'ın eksik Wayland protokolleri ([wayland-protokolleri.md](wayland-protokolleri.md)). VS Code çalışıyor ([katmanlar.md](katmanlar.md))
 - [x] C: Veri diski, kapsayıcı başlatıcısı ve Debian katmanı
 - [x] D: `ankaros-apps` servisi ve `ank` komutu: `.deb` kurma
 - [x] `v0.5.0`. Planın E–H adımları Faz 5'e taşındı, sonraki fazların numarası birer kaydı

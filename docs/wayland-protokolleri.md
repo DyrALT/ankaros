@@ -54,4 +54,4 @@ getirdi, odağını kaybeden istemci eski teklifle seçimi okuyamadı, istemcile
 
 UTM'de elle denendi: Terminal ve Ayarlar açılıyor, imleç şekli değişiyor, iki `foot` penceresi arasında yapıştırma
 çalışıyor. `linux-dmabuf` sunuluyor ve hatasız yükleniyor, ama onunla gerçek bir GPU arabelleği gönderen bir uygulama
-henüz denenmedi. VS Code denemesi bunu da gösterecek.
+henüz denenmedi. VS Code QEMU'da çalışıyor ([katmanlar.md](katmanlar.md)), UTM'nin GPU'sunda denenmedi.

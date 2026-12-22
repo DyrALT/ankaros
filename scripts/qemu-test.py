@@ -273,6 +273,7 @@ def run_actions(actions, qmp_path, console, log, screenshot):
     keydown TUŞ    tuşu basılı tut (ör. alt), keyup TUŞ ile bırak
     type METİN     küçük harf, rakam ve . / - , yaz (ör. IP adresi)
     run KOMUT      seri konsolda (root) komut çalıştır
+    waitfor SANİYE METİN  seri konsolda metin görünene kadar (en çok süre kadar) bekle
     link on|off    sanal ağ kablosunu tak ya da çıkar
     shot DOSYA     o anki ekranın görüntüsünü kaydet (yol --screenshot'a göre)
     """
@@ -297,6 +298,10 @@ def run_actions(actions, qmp_path, console, log, screenshot):
             hold_key(qmp_path, values[0], False)
         elif name == "sleep":
             wait_for(console, b"\x00", float(values[0]), log)
+        elif name == "waitfor":
+            limit, _, needle = rest.partition(" ")
+            if not wait_for(console, needle.encode(), float(limit), log):
+                print(f"Seri konsolda görünmedi: {needle}", file=sys.stderr)
         elif name == "key":
             send_key(qmp_path, values[0])
         elif name == "type":
@@ -326,6 +331,8 @@ def main():
     parser.add_argument("--screenshot", required=True, help="ekran görüntüsünün kaydedileceği .ppm ya da .png")
     parser.add_argument("--log", default=None, help="seri konsol günlüğü (varsayılan: ekran görüntüsünün yanında)")
     parser.add_argument("--boot-timeout", type=float, default=120)
+    parser.add_argument("--data-disk", help="kalıcı veri diski (.qcow2, yoksa oluşturulur). Katman ve kurulan "
+                        "uygulamalar sonraki denemelerde de kalır. Verilmezse her seferinde boş disk açılır")
     parser.add_argument("--accel", choices=["hvf", "kvm", "tcg"], help="varsayılan: makineye göre seçilir")
     args = parser.parse_args()
 
@@ -354,9 +361,13 @@ def main():
     # sisteminde kullanır.
     data_disk = []
     if shutil.which("qemu-img"):
-        data_path = os.path.join(workdir, "veri.qcow2")
-        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", data_path, "4G"], check=True)
-        data_disk = ["-drive", f"file={data_path},if=none,format=qcow2,id=veri",
+        data_path = args.data_disk or os.path.join(workdir, "veri.qcow2")
+        if not os.path.exists(data_path):
+            subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", data_path, "8G" if args.data_disk else "4G"],
+                           check=True)
+        # snapshot=off: kalıcı diskte -snapshot geçersizdir, yazılanlar saklanır
+        data_disk = ["-drive", f"file={data_path},if=none,format=qcow2,id=veri"
+                     + (",snapshot=off" if args.data_disk else ""),
                      "-device", "virtio-blk-pci,drive=veri"]
 
     qemu = subprocess.Popen([

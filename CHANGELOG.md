@@ -37,6 +37,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- VS Code ve diğer Electron uygulamaları katmanda açılıyor. `ankaros-katman` katmana `chroot` yerine
+  `pivot_root` ile geçiyor, uygulamalar kendi sandbox'larını kurabiliyor.
+- `ank kur` soru soran paketlerde (ör. VS Code) sonsuza kadar beklemiyor, yarıda kalmış kurulumu tamamlıyor.
 - Oturum kapatılınca ekran siyah kalmıyor, giriş ekranı geliyor. Oturumu başlatan betik compositor'dan önce
   bitiyordu, giriş ekranı eski compositor ekranı bırakmadan açılıyordu.
 - Üst üste duran pencerelerde öndekinin başlık çubuğuna basmak arkadaki pencereyi öne getirmiyor, öndeki

@@ -42,6 +42,8 @@ ona `ank-paket` üzerinden bağlanır.
   `icon` yoktur, simgeleri paket yeniden kurulunca gelir. Güvenlik ayrıntıları: yolda NUL ve kontrol
   karakteri reddedilir, `.desktop` dosyaları da aynı güvenli açıcıyla (en çok 64 KiB) okunur, SVG'de DTD,
   varlık tanımı ve `#` ile başlamayan başvurular, PNG'de 1024x1024'ten büyük boyut reddedilir.
+- Paket betikleri soru soramaz (`DEBIAN_FRONTEND=noninteractive`), varsayılan cevap kullanılır. Yarıda kalmış bir
+  kurulum varsa önce o tamamlanır (`dpkg --configure -a`).
 - İstekler sırayla işlenir: kurulum sürerken diğer `ank` komutları bekler. Ayrıntılı çıktı
   `/var/log/ankaros-apps.log`'dadır.
 
@@ -67,7 +69,23 @@ ona `ank-paket` üzerinden bağlanır.
   - kullanıcının ev klasörü ve `XDG_RUNTIME_DIR` (Wayland soketi)
   - `/tmp`'deki X soketi de böylece katmana geçer, X11 uygulamaları `DISPLAY=:0` ile bağlanır
     ([xwayland.md](xwayland.md))
+- Katmanın köküne `pivot_root` ile geçilir. `chroot` yetmez: çekirdek chroot içindeki sürece yeni kullanıcı ad
+  alanı açtırmaz, Chromium ve Electron uygulamaları kendi sandbox'larını bununla kurar ve onsuz başlamaz.
 - Katman bir sandbox değildir: uygulama kullanıcının dosyalarına erişir, dağıtımlarda paket kurmakla aynı.
+
+## Denenen uygulamalar
+
+| Uygulama | Sonuç |
+|---|---|
+| VS Code 1.151.1 (arm64 `.deb`, 2026-12-22, QEMU) | `ank kur` ile kuruluyor, başlat panelinde simgesiyle görünüyor, açılıyor. Türkçe harfler yazılıyor. Hem Wayland hem XWayland ile çalışıyor. |
+
+Oturum `XDG_SESSION_TYPE=wayland` verdiği için Electron uygulamaları Wayland'i seçer. XWayland istenirse
+`--ozone-platform=x11`. Kendi başlık çubuğunu çizen uygulamalarda küçült ve büyüt düğmeleri,
+katmandaki `/usr/share/glib-2.0/schemas/90_ankaros.gschema.override` ile gelir. Dosyayı `ank katman kur` yazar,
+daha önce kurulmuş katmanlarda yoktur (katmanı silip yeniden kurmak gerekir).
+
+UTM'de (gerçek GPU) VS Code henüz denenmedi. VS Code sistem D-Bus'ını (`/run/dbus`) bulamadığını günlüğe yazıyor,
+çalışmasını engellemiyor.
 
 ## Bilinen eksikler
 

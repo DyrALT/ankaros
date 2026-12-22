@@ -81,6 +81,12 @@ layer_install() {
   [ -d "$work/kok/etc" ] && [ ! -L "$work/kok/etc" ] || fail "katman arşivinde /etc düz bir dizin değil"
   rm -f "$work/kok/etc/resolv.conf"
   : > "$work/kok/etc/resolv.conf"
+  # Kendi başlık çubuğunu çizen uygulamalar (VS Code) pencere düğmelerini GNOME'un ayarından okur,
+  # varsayılanında yalnızca kapatma düğmesi var. Ayarı, şemalar kurulunca glib derler.
+  schemas="$work/kok/usr/share/glib-2.0/schemas"
+  mkdir -p "$schemas"
+  printf "[org.gnome.desktop.wm.preferences]\nbutton-layout=':minimize,maximize,close'\n" \
+    > "$schemas/90_ankaros.gschema.override"
   echo "$build" > "$work/surum"
   mkdir -p "$LAYERS/$name"
   mv "$work/kok" "$LAYERS/$name/kok"
