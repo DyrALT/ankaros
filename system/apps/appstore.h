@@ -78,7 +78,7 @@ struct InstalledApp
 };
 
 // .desktop dosyasından kayıt oluşturur. Başlat panelinde gösterilmeyecek bir dosyaysa (uygulama
-// değil, gizli ya da terminalde çalışan) name boş kalır.
+// değil ya da gizli) name boş kalır. Terminal=true olanlar ankaros'un Terminal'inde açılır.
 InstalledApp makeInstalledApp(const std::string &package, const std::string &layer,
                               const std::string &desktopId, const DesktopEntry &entry);
 

@@ -26,10 +26,10 @@ struct SharedPath
     bool file = false;
 };
 
-// Katmandaki uygulamanın ankaros'la paylaştığı yollar: aygıtlar, /proc, /sys, /tmp, ağ adı çözümü
-// ve kullanıcı için ev klasörü ile çalışma zamanı klasörü (Wayland soketi). Root için (apt)
-// yalnızca ilk kısım. home ve runtimeDir boşsa atlanır. /home ve /run katmanda boş birer tmpfs
-// olarak açılır, bu klasörlerin altındaki yerler orada oluşturulur.
+// Katmandaki uygulamanın ankaros'la paylaştığı yollar: aygıtlar, /proc, /sys, /tmp, ağ adı çözümü,
+// yazı tipleri ve kullanıcı için ev klasörü ile çalışma zamanı klasörü (Wayland soketi). Root için
+// (apt) yalnızca ilk kısım. home ve runtimeDir boşsa atlanır. /home ve /run katmanda boş birer
+// tmpfs olarak açılır, bu klasörlerin altındaki yerler orada oluşturulur.
 std::vector<SharedPath> sharedPaths(const std::string &home, const std::string &runtimeDir);
 
 } // namespace ankaros

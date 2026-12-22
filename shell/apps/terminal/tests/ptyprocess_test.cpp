@@ -29,6 +29,18 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(output.contains("ankaros-42"), 5000);
     }
 
+    void runsGivenCommand()
+    {
+        PtyProcess pty;
+        QByteArray output;
+        connect(&pty, &PtyProcess::received, this, [&](const QByteArray &data) { output += data; });
+        QSignalSpy finished(&pty, &PtyProcess::finished);
+        // Argümanlar kabuktan geçmez
+        QVERIFY(pty.start(24, 80, {}, {"echo", "$HOME", "iki  sözcük"}));
+        QVERIFY(finished.wait(5000));
+        QVERIFY(output.contains("$HOME iki  sözcük"));
+    }
+
     void findsWorkingDirectory()
     {
         QTemporaryDir directory;

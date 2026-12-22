@@ -108,6 +108,9 @@ int main(int argc, char *argv[])
     const auto paths =
         ankaros::sharedPaths(uid == 0 || !home ? "" : home, uid == 0 || !runtime ? "" : runtime);
     for (const auto &path : paths) {
+        // Kabuksuz bir imajda yazı tipi klasörü olmayabilir
+        if (access(path.source.c_str(), F_OK) != 0)
+            continue;
         const std::string target = root + path.target;
         if (path.file) {
             // Katmandaki dosya düzgün bir dosya değilse (bağlantı) atla: ank katman kur bunu
@@ -129,6 +132,8 @@ int main(int argc, char *argv[])
         return fail("katmana geçilemedi");
     if (chdir(home && uid != 0 ? home : "/") != 0 && chdir("/") != 0)
         return fail("klasör");
+    // ankaros'un kabuk istemi bash biçimindedir, katmandaki /bin/sh onu olduğu gibi yazardı
+    unsetenv("PS1");
     // Katmanın kendi programları önce
     setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", 1);
     execvp(argv[first], argv + first);

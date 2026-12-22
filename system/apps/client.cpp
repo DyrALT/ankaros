@@ -8,7 +8,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <signal.h>
 #include <string>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
 #include <vector>
@@ -42,6 +46,56 @@ std::string readPassword()
     if (fd >= 0)
         close(fd);
     return password;
+}
+
+// "is" satırından terminalde gösterilecek metin: "(2/3) İndiriliyor %40". İş satırı değilse boş.
+std::string progressText(const std::string &line)
+{
+    std::vector<std::string> fields;
+    for (size_t start = 0; start <= line.size();) {
+        const size_t tab = std::min(line.find('\t', start), line.size());
+        fields.push_back(line.substr(start, tab - start));
+        start = tab + 1;
+    }
+    // is, komut, ad, aşama, yüzde, adım, toplam, durdurulabilir
+    if (fields.size() < 8 || fields[0] != "is")
+        return {};
+    std::string text = fields[3];
+    if (fields[6] != "0")
+        text = '(' + fields[5] + '/' + fields[6] + ") " + text;
+    if (!fields[4].starts_with('-'))
+        text += " %" + fields[4];
+    return text;
+}
+
+// Servisin durum yayınını ("izle") okuyup ilerlemeyi tek satırda yeniler. İş sürerken ayrı bir
+// süreçte çalışır, iş bitince öldürülür.
+void showProgress()
+{
+    const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    sockaddr_un address{};
+    address.sun_family = AF_UNIX;
+    strncpy(address.sun_path, appsSocketPath, sizeof address.sun_path - 1);
+    if (fd < 0 || connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof address) != 0 ||
+        send(fd, "izle\n", 5, MSG_NOSIGNAL) != 5)
+        return;
+    std::string pending;
+    std::string shown;
+    char buffer[4096];
+    ssize_t n;
+    while ((n = read(fd, buffer, sizeof buffer)) > 0) {
+        pending.append(buffer, static_cast<size_t>(n));
+        size_t end;
+        while ((end = pending.find('\n')) != std::string::npos) {
+            const std::string text = progressText(pending.substr(0, end));
+            pending.erase(0, end + 1);
+            if (text.empty() || text == shown)
+                continue;
+            shown = text;
+            fprintf(stderr, "\r\033[K%s", text.c_str());
+            fflush(stderr);
+        }
+    }
 }
 
 int usage()
@@ -90,7 +144,19 @@ int main(int argc, char *argv[])
     }
 
     std::vector<std::string> lines;
+    // İlerleme yalnızca terminalde: çıktı bir dosyaya ya da betiğe gidiyorsa karışmasın
+    const bool watch = (name == "kur" || name == "kaldir") && isatty(STDERR_FILENO);
+    const pid_t watcher = watch ? fork() : -1;
+    if (watcher == 0) {
+        showProgress();
+        _exit(0);
+    }
     const std::string error = request(appsSocketPath, command, lines);
+    if (watcher > 0) {
+        kill(watcher, SIGKILL);
+        waitpid(watcher, nullptr, 0);
+        fputs("\r\033[K", stderr);
+    }
     if (!error.empty()) {
         fprintf(stderr, "ank: %s\n", error.c_str());
         return 1;

@@ -100,11 +100,11 @@ public:
         send();
     }
     // Aşama sürerken yapılan iş değişti
-    void relabel(const std::string &label)
+    void relabel(const std::string &label) { relabel(label, m_stoppable); }
+    void relabel(const std::string &label, bool stoppable)
     {
-        m_label = label;
-        m_percent = -1;
-        send();
+        --m_step;
+        next(label, stoppable);
     }
     void percent(int value)
     {
@@ -313,6 +313,8 @@ int installLayer(const LayerInfo &layer, Stages &stages)
     return runWatched({"ank", "katman", "kur", layer.name}, [&](const std::string &line) {
         if (line == "Açılıyor...")
             stages.relabel(std::string(layer.title) + " açılıyor");
+        else if (line == "Hazırlanıyor...")
+            stages.relabel(std::string(layer.title) + " hazırlanıyor", false);
         const std::optional<int> percent = curlPercent(line);
         if (percent)
             stages.percent(*percent);
@@ -587,8 +589,7 @@ std::vector<InstalledApp> readAppImageApp(const LayerInfo &layer, const std::str
         if (!text)
             continue;
         const DesktopEntry current = parseDesktopEntry(*text);
-        const bool visible =
-            current.application && !current.hidden && !current.terminal && !current.name.empty();
+        const bool visible = current.application && !current.hidden && !current.name.empty();
         if (found && !visible)
             continue;
         entry = current;
@@ -815,6 +816,8 @@ std::string updateLayer(const LayerInfo &layer)
     stages.next("Hazırlanıyor", false);
     if (!repair(layer))
         return "Yarım kalan kurulum tamamlanamadı" + logHint;
+    // Eskiden kurulmuş katmanlara sonradan eklenen ayarlar. Olmazsa güncelleme yine de sürer.
+    run({"ank", "katman", "hazirla", layer.name});
     stages.next("İndiriliyor", true);
     if (!refreshLists(layer) || runManager(layer, {"upgrade", downloadOnly(layer)}, stages) != 0)
         return "Güncellemeler indirilemedi" + logHint;

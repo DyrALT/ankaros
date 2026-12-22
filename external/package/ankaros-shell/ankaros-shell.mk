@@ -40,4 +40,13 @@ define ANKAROS_SHELL_INSTALL_APPS
 endef
 ANKAROS_SHELL_POST_INSTALL_TARGET_HOOKS += ANKAROS_SHELL_INSTALL_APPS
 
+# Arayüzün yazı tipleri uygulamalara gömülüdür. Dosya halleri uyumluluk katmanlarındaki uygulamalar
+# içindir (docs/katmanlar.md)
+define ANKAROS_SHELL_INSTALL_FONTS
+	$(INSTALL) -d -m 755 $(TARGET_DIR)/usr/share/fonts/ankaros
+	$(INSTALL) -m 644 $(@D)/qml/Ankaros/UI/fonts/*.ttf $(@D)/apps/terminal/fonts/*.ttf \
+		$(TARGET_DIR)/usr/share/fonts/ankaros/
+endef
+ANKAROS_SHELL_POST_INSTALL_TARGET_HOOKS += ANKAROS_SHELL_INSTALL_FONTS
+
 $(eval $(cmake-package))

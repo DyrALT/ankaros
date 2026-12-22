@@ -13,6 +13,8 @@ QtObject {
 
     // Boş değilse ilk pencerenin görüntüsü açılıştan kısa süre sonra bu dosyaya kaydedilir (CI)
     property string screenshot
+    // Boş değilse ilk sekmede kabuk yerine bu komut çalışır (-e)
+    property list<string> command
     property list<TerminalWindow> windows
 
     readonly property TerminalSettings settings: TerminalSettings {}
@@ -59,7 +61,9 @@ QtObject {
 
     // Yeni bir terminal (kabuğuyla birlikte). parent: ilk boyutunu alacağı yer.
     function createView(parent: Item): TerminalView {
-        return viewComponent.createObject(parent) as TerminalView;
+        const first = Array.from(command);
+        command = [];
+        return viewComponent.createObject(parent, { command: first }) as TerminalView;
     }
 
     // Yeni pencere: view verilirse o sekmeyle (başka pencereden taşınan), verilmezse yeni bir sekmeyle

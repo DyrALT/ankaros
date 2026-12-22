@@ -77,10 +77,17 @@ static void makesAppRecords()
     CHECK_EQ(app.appIds.size(), 2u);
     CHECK_EQ(app.appIds[1], "Code-Win");
 
-    // Başlat panelinde gösterilmeyenler paketi kayıtlı tutar, adı boş kalır
+    // Terminalde çalışanlar ankaros'un Terminal'inde kendi app_id'leriyle açılır
     DesktopEntry terminal = entry;
     terminal.terminal = true;
-    CHECK(makeInstalledApp("code", "debian", "code", terminal).name.empty());
+    const InstalledApp inTerminal = makeInstalledApp("code", "debian", "co de", terminal);
+    CHECK_EQ(inTerminal.name, "Code");
+    CHECK_EQ(inTerminal.command, "ankaros-terminal --app-id terminal.debian.co_de -e "
+                                 "ankaros-katman debian -- code");
+    CHECK_EQ(inTerminal.appIds.size(), 1u);
+    CHECK_EQ(inTerminal.appIds[0], "terminal.debian.co_de");
+
+    // Başlat panelinde gösterilmeyenler paketi kayıtlı tutar, adı boş kalır
     DesktopEntry noExec = entry;
     noExec.exec = "%U";
     CHECK(makeInstalledApp("code", "debian", "code", noExec).name.empty());

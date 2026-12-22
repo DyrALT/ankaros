@@ -105,7 +105,7 @@ void TerminalView::componentComplete()
             m_titleTimer->start();
     });
     connect(m_pty, &PtyProcess::finished, this, &TerminalView::finished);
-    if (!m_pty->start(rows, columns, m_environment))
+    if (!m_pty->start(rows, columns, m_environment, m_command))
         feed(tr("Kabuk başlatılamadı.\r\n"));
     updateTitle();
     emit sizeChanged();

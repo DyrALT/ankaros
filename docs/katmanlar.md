@@ -15,6 +15,7 @@ ank katman liste                                   # kurulu katmanlar, sürümle
 ank katman kur debian                              # Debian 13 katmanını indirir ve kurar (root)
 ank katman calistir debian -- apt install foot     # root: katmana paket kurar
 ank katman calistir debian -- foot                 # kullanıcı: katmandaki uygulamayı açar
+ank katman hazirla debian                          # eski katmana dil ayarını ve yazı tiplerini ekler (root)
 ank katman sil debian                              # katmanı ve içine kurulanları siler (root)
 ```
 
@@ -41,7 +42,8 @@ ona `ank-paket` üzerinden bağlanır.
 - **Aynı paket iki katmanda:** İkisi de kurulabilir. Uygulamalar adıyla ayırt edildiği için sonradan kurulanın
   adına katmanı eklenir ("Foot (Fedora 45)").
 - **Uygulama listesi:** Paketin `/usr/share/applications/*.desktop` dosyaları okunur. `Type=Application` olan,
-  gizli olmayan ve terminalde çalışmayanlar `/var/lib/ankaros/uygulamalar.json`'a yazılır. Başlat paneli
+  gizli olmayanlar `/var/lib/ankaros/uygulamalar.json`'a yazılır. Terminalde çalışanlar (`Terminal=true`, ör. `htop`)
+  ankaros'un Terminal'inde kendi `app_id`'siyle açılır (`ankaros-terminal --app-id … -e …`). Başlat paneli
   dosyayı izler, oturumu yeniden başlatmak gerekmez. Kayıt `kurulu.tsv`'dedir.
 - **Simgeler:** `.desktop` dosyasındaki `Icon=` katmanda aranır: değer mutlak yolsa o dosya, değilse
   `usr/share/icons/hicolor/<N>x<N>/apps/<ad>.png` (128 ve üstü, en büyüğü), sonra `scalable/apps/<ad>.svg`,
@@ -113,6 +115,17 @@ henüz belli değilse adım ve toplam 0).
   açıktır, yoksa bu paketler kurulamaz. Veri diski `nosuid` bağlanır: katmandaki setuid ve yetkili dosyalar
   ankaros'ta ayrıcalık kazandırmaz. Ayrı veri diski yoksa bu koruma da yoktur.
 
+### Katmanın hazırlanması
+
+`ank katman kur` sonunda, Paket Merkezi de katmanı güncellerken `ank katman hazirla` çalışır. Yinelenebilir, eski
+katmanlara sonradan eklenen ayarlar da böyle gelir:
+
+- **Türkçe:** Oturumun dili `tr_TR.UTF-8`, dağıtımların kök dosya sisteminde yoktur. Debian'da `locales`, Fedora'da
+  `glibc-langpack-tr` kurulur. Kurulamazsa (internet yok) katman yine kullanılır, uygulamalar İngilizce açılır.
+- **Yazı tipleri:** ankaros'un Inter ve JetBrains Mono'su `/run/ankaros/yazi-tipleri` olarak paylaşılır,
+  `/etc/fonts/conf.d/09-ankaros.conf` onları `sans-serif`, `system-ui` ve `monospace` yapar.
+- **Pencere düğmeleri:** kendi başlık çubuğunu çizen uygulamalara küçült ve büyüt düğmeleri.
+
 ## Çalıştırma: `ankaros-katman`
 
 `system/katman/`. Komutu katmanın içinde çalıştırır:
@@ -124,6 +137,7 @@ henüz belli değilse adım ve toplam 0).
 - Katmanda `/run` ve `/home` boş birer tmpfs'tir. ankaros'tan paylaşılanlar (`layer.h`, `sharedPaths`):
   - `/dev`, `/proc`, `/sys`, `/tmp`
   - `/etc/resolv.conf` (ad çözümü)
+  - ankaros'un yazı tipleri (`/run/ankaros/yazi-tipleri`)
   - kullanıcının ev klasörü ve `XDG_RUNTIME_DIR` (Wayland soketi)
   - `/tmp`'deki X soketi de böylece katmana geçer, X11 uygulamaları `DISPLAY=:0` ile bağlanır
     ([xwayland.md](xwayland.md))
@@ -143,30 +157,18 @@ henüz belli değilse adım ve toplam 0).
 
 Oturum `XDG_SESSION_TYPE=wayland` verdiği için Electron uygulamaları Wayland'i seçer. XWayland istenirse
 `--ozone-platform=x11`. Kendi başlık çubuğunu çizen uygulamalarda küçült ve büyüt düğmeleri,
-katmandaki `/usr/share/glib-2.0/schemas/90_ankaros.gschema.override` ile gelir. Dosyayı `ank katman kur` yazar,
-daha önce kurulmuş katmanlarda yoktur (katmanı silip yeniden kurmak gerekir).
+katmandaki `/usr/share/glib-2.0/schemas/90_ankaros.gschema.override` ile gelir. Dosyayı `ank katman hazirla` yazar.
 
 UTM'de (gerçek GPU) VS Code henüz denenmedi. VS Code sistem D-Bus'ını (`/run/dbus`) bulamadığını günlüğe yazıyor,
 çalışmasını engellemiyor.
 
 ## Bilinen eksikler
 
-- QEMU'da otomatik denemede Paket Merkezi'nin şifre alanına yazılan harfler bazen eksik, bazen fazla çıkıyor
-  ("Şifre yanlış"). Nedeni bulunmadı. Şüpheli: yazılımla çizimin (softpipe) takılması ve tuş tekrarı. Gerçek
-  klavyeyle denenmedi.
-- **Compositor'ın eksik protokolleri (Faz 4 B):** `foot` penceresini açıyor ama compositor seçili metni orta
-  tuşla yapıştırma, `xdg-activation`, kesirli ölçek, imleç şekli ve `text-input` sunmuyor. `linux-dmabuf`
-  (sürüm 3, Qt'nin eklentisi) ve `wl_drm` açık: Qt uygulaması ankaros'un sanal GPU'sunda GPU belleğiyle çiziyor.
-  Katmandaki uygulamayla (`foot`, `glxgears`, Debian'ın Mesa'sı) denenmedi. Qt'nin `linux-dmabuf` eklentisi
-  `dmabuf-feedback` (sürüm 4) sunmuyor, Mesa dışındaki istemciler (Chromium, Electron) bunu isteyebilir.
-- `ankaros-katman` ortam değişkenlerini temizlemiyor. ankaros'un bash biçimindeki `PS1`'i katmandaki
-  `/bin/sh`'a geçerse istem bozuk görünür.
+- QEMU'da otomatik denemede Paket Merkezi'nin şifre alanına bazen eksik ya da fazla harf yazılmıştı. Yeniden
+  üretilemedi: iki denemede 18 harfin 18'i sırayla uygulamaya geldi, ikincisinde alanda da 18 nokta göründü. Nedeni
+  bilinmiyor. Olası nedenler: alan odağı almadan yazmak ya da "bıraktı" olayı gecikince uygulamanın tuşu tekrarlaması.
+- Compositor kesirli ölçek ve `text-input` sunmuyor ([wayland-protokolleri.md](wayland-protokolleri.md)).
+  `linux-dmabuf` katmandaki uygulamayla (`glxgears`, Debian'ın Mesa'sı) denenmedi.
 - Simgeler yalnızca `svg` ve `png` olarak okunur (`xpm` yok), hicolor'un standart boyutlarına bakılır.
-- Terminalde çalışan uygulamalar (`Terminal=true`) kurulur ama başlat paneline eklenmez.
 - Yalnızca `ank` ile kurulanlar listelenir ve kaldırılır. `ank katman calistir debian -- apt install` ile
   kurulanlar başlat paneline gelmez.
-- `ank kur` ilerlemeyi göstermiyor, yüzde yalnızca Paket Merkezi'nde.
-- `ank katman kur` ile elle kurulan katmanın boyutu, ilk paket işine kadar Paket Merkezi'nde görünmez.
-- Katmanda Türkçe yerel ayar (`tr_TR.UTF-8`) yok, uygulamalar `C.UTF-8`'e düşüyor. Katman kurulurken
-  `locales` eklenecek.
-- ankaros'un yazı tipleri katmanla paylaşılmıyor, uygulamalar Debian'ın yazı tiplerini kullanıyor.
