@@ -6,6 +6,11 @@
 # Ses altyapısı başlamazsa masaüstü yine açılır (ses simgesi görünmez).
 . /etc/profile
 
+# Uygulamalar hangi masaüstünde olduklarını bunlardan anlar. Electron ve Chromium XDG_SESSION_TYPE
+# olmadan XWayland'i seçiyor (docs/katmanlar.md, "Denenen uygulamalar").
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=ankaros
+
 pids=""
 status=0
 stopping=""

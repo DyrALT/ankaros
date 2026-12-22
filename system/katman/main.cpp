@@ -5,7 +5,7 @@
 //
 // Kullanıcı olarak çalışınca yeni bir kullanıcı ad alanı ve bağlama ad alanı açılır: kullanıcı
 // kendi kimliğiyle kalır, yalnızca bu ad alanında dosya sistemi görünümünü değiştirebilir. Katmanın
-// kök dosya sistemine geçilir (chroot), ankaros'tan aygıtlar, ev klasörü ve Wayland soketi
+// kök dosya sistemine geçilir (pivot_root), ankaros'tan aygıtlar, ev klasörü ve Wayland soketi
 // paylaşılır (layer.h). Katman bir sandbox değildir: uygulama kullanıcının dosyalarına erişir.
 #include "layer.h"
 
@@ -18,6 +18,7 @@
 #include <string>
 #include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <vector>
 
@@ -92,6 +93,10 @@ int main(int argc, char *argv[])
     if (mount(nullptr, "/", nullptr, MS_REC | MS_PRIVATE, nullptr) != 0)
         return fail("bağlamalar ayrılamadı");
 
+    // pivot_root yeni kökün bir bağlama noktası olmasını ister: katman kendi üstüne bağlanır
+    if (mount(root.c_str(), root.c_str(), nullptr, MS_BIND | MS_REC, nullptr) != 0)
+        return fail(root.c_str());
+
     // /run ve /home katmanda boş, yazılabilir: paylaşılan klasörler burada oluşturulur
     for (const char *dir : {"/run", "/home"}) {
         if (mount("tmpfs", (root + dir).c_str(), "tmpfs", MS_NOSUID | MS_NODEV, "mode=0755") != 0)
@@ -116,7 +121,11 @@ int main(int argc, char *argv[])
             return fail(path.source.c_str());
     }
 
-    if (chroot(root.c_str()) != 0)
+    // chroot yerine pivot_root: çekirdek chroot içindeki sürece yeni kullanıcı ad alanı açtırmaz,
+    // Chromium ve Electron uygulamaları (VS Code) kendi sandbox'larını bununla kurar ve onsuz
+    // başlamaz. Eski kök aynı noktaya bindirilip ayrılır (pivot_root(2), "pivot_root(".", ".")").
+    if (chdir(root.c_str()) != 0 || syscall(SYS_pivot_root, ".", ".") != 0 ||
+        umount2(".", MNT_DETACH) != 0)
         return fail("katmana geçilemedi");
     if (chdir(home && uid != 0 ? home : "/") != 0 && chdir("/") != 0)
         return fail("klasör");

@@ -104,7 +104,10 @@ int run(const std::vector<std::string> &arguments, std::string *output = nullptr
 
 int runInLayer(std::vector<std::string> arguments, std::string *output = nullptr)
 {
-    arguments.insert(arguments.begin(), {"ankaros-katman", layerName, "--"});
+    // Paket betikleri soru sormasın: cevaplayacak kimse yok, kurulum sonsuza kadar beklerdi (ör. VS
+    // Code'un "Microsoft deposu eklensin mi?" sorusu). debconf varsayılan cevabı kullanır.
+    arguments.insert(arguments.begin(),
+                     {"ankaros-katman", layerName, "--", "env", "DEBIAN_FRONTEND=noninteractive"});
     return run(arguments, output);
 }
 
@@ -255,6 +258,9 @@ ControlServer::Reply install(const std::string &path)
             package.pop_back();
         if (!validPackageName(package)) {
             reply.error = "Geçerli bir .deb paketi değil";
+        } else if (runInLayer({"dpkg", "--configure", "-a"}) != 0) {
+            // Yarıda kalmış bir kurulum (ör. bilgisayar kapandı) önce tamamlanmazsa apt çalışmaz
+            reply.error = "Yarım kalan kurulum tamamlanamadı" + logHint;
         } else if (runInLayer({"apt-get", "install", "-y", "-q", target}) != 0) {
             reply.error = "Paket kurulamadı" + logHint;
         } else {
