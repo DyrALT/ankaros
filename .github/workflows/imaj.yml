@@ -10,8 +10,13 @@
 # denenir (docs/gelistirme-ortami.md). Elle başlatmak için: gh workflow run imaj.yml --ref <dal>
 # x86_64 PR'larda çalışmaz: main'de ve elle başlatılınca derlenir, süreyi iki katına çıkarmasın.
 #
-# vX.Y.Z etiketi gönderilince iki imaj da derlenir, açılış testini geçerse GitHub Release'e eklenir
-# (CONTRIBUTING.md → Sürümler). Etikette dosya filtresi uygulanmaz, her zaman çalışır.
+# vX.Y.Z etiketi gönderilince iki imaj GitHub Release'e eklenir (CONTRIBUTING.md → Sürümler). Aynı commit
+# main'de derlenip açılış testini geçtiyse o imajlar kullanılır, yoksa etikette derlenir. Etikette dosya
+# filtresi uygulanmaz, her zaman çalışır.
+#
+# Haftada iki kez main'de kendiliğinden çalışır: GitHub 7 gün kullanılmayan önbelleği siler, önbelleksiz
+# derleme 3-4 saat sürer. Depoda 60 gün hiç hareket olmazsa GitHub zamanlamayı kapatır (Actions sayfasından
+# yeniden açılır).
 name: İmaj
 
 on:
@@ -39,6 +44,9 @@ on:
       - scripts/build.sh
       - scripts/qemu-test.py
       - .github/workflows/imaj.yml
+  schedule:
+    # Pazartesi ve perşembe 03:17 UTC: ara 7 günü aşmaz, saat başındaki yoğunluğa denk gelmez
+    - cron: '17 3 * * 1,4'
   workflow_dispatch:
 
 # PR'da yeni push eskisini iptal eder. main'de iptal edilmez: çalışan derleme biter, en son push sıraya
@@ -48,8 +56,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ready:
+    name: Hazır imaj
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      kosu: ${{ steps.ara.outputs.kosu }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: VERSION etikete uyuyor mu
+        # İmajın os-release sürümü VERSION'dan gelir. Yanlış etiketle saatlerce derlenmesin diye en başta.
+        run: |
+          surum=${GITHUB_REF_NAME#v}
+          if [ "$(tr -d '[:space:]' < VERSION)" != "$surum" ]; then
+            echo "::error::VERSION dosyası ($(cat VERSION)) etiketle ($surum) uyuşmuyor"
+            exit 1
+          fi
+      - name: main'de derlenmiş imajı ara
+        id: ara
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kosu=$(./scripts/ci-hazir-imaj.sh "$GITHUB_SHA")
+          echo "kosu=$kosu" >> "$GITHUB_OUTPUT"
+
   image:
     name: İmaj (${{ matrix.arch }})
+    # Etiket dışında "ready" atlanır, bu iş yine çalışmalı. VERSION uyuşmazsa çalışmamalı.
+    needs: ready
+    if: ${{ !cancelled() && needs.ready.result != 'failure' && needs.ready.outputs.kosu == '' }}
     # Her mimari kendi işlemcisinde derlenir: Buildroot kendi araç zincirini yerel olarak derler.
     # Bir mimari kırılsa da diğeri bitsin, hangisinin bozulduğu görünsün.
     strategy:
@@ -63,15 +102,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - name: VERSION etikete uyuyor mu
-        # İmajın os-release sürümü VERSION'dan gelir. Yanlış etiketle saatlerce derlenmesin diye en başta.
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          surum=${GITHUB_REF_NAME#v}
-          if [ "$(tr -d '[:space:]' < VERSION)" != "$surum" ]; then
-            echo "::error::VERSION dosyası ($(cat VERSION)) etiketle ($surum) uyuşmuyor"
-            exit 1
-          fi
       - name: Bağımlılıklar
         run: |
           sudo apt-get update
@@ -90,8 +120,8 @@ jobs:
           path: ~/ankaros-output
           key: ${{ steps.anahtar.outputs.cikti }}
       - name: Önbellek (kaynak paketleri ve ccache)
-        # Yalnızca baştan derlerken gerekir
-        if: steps.cikti.outputs.cache-hit != 'true'
+        # Yalnızca baştan derlerken gerekir. Zamanlanmış koşu yine de indirir: kullanılmış sayılsın, silinmesin.
+        if: steps.cikti.outputs.cache-hit != 'true' || github.event_name == 'schedule'
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -157,7 +187,9 @@ jobs:
             ~/ankaros-output/images/rootfs.ext4
           retention-days: 14
       - name: Önbellek (kaynak paketleri ve ccache) kaydet
-        if: steps.cikti.outputs.cache-hit != 'true'
+        # Yalnızca main'de: öteki dallar main'in önbelleğini okur, ama etiketin ya da PR'ınkini main okuyamaz.
+        # Mimari başına 2-3 GB'tır, deponun 10 GB'lık sınırında main'inkini dışarı atar.
+        if: steps.cikti.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -170,14 +202,14 @@ jobs:
         # silinir, ankaros paketlerinin dizini tümden: bir sonraki koşuda yalnızca onlar baştan derlenir.
         # Kök dosya sistemi her derlemede yeniden oluşur, saklanmaz. Kalan ~1,5 GB (yerelde denendi: ankaros
         # paketleri dışında hiçbir şey yeniden derlenmedi).
-        if: steps.cikti.outputs.cache-hit != 'true'
+        if: steps.cikti.outputs.cache-hit != 'true' && !startsWith(github.ref, 'refs/tags/')
         run: |
           cd ~/ankaros-output
           rm -rf build/ankaros-* images/rootfs.*
           find build -mindepth 2 -maxdepth 2 ! -name '.stamp_*' -exec rm -rf {} +
           du -sh . host target build images
       - name: Önbellek (Buildroot çıktısı) kaydet
-        if: steps.cikti.outputs.cache-hit != 'true'
+        if: steps.cikti.outputs.cache-hit != 'true' && !startsWith(github.ref, 'refs/tags/')
         uses: actions/cache/save@v4
         with:
           path: ~/ankaros-output
@@ -185,12 +217,15 @@ jobs:
 
   release:
     name: Sürüm
-    # Yalnızca iki mimari de derlenip açılış testini geçtiyse çalışır
-    needs: image
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Yalnızca iki mimari de derlenip açılış testini geçtiyse çalışır: main'deki koşuda ya da burada
+    needs: [ready, image]
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.ready.result != 'failure'
+      && (needs.ready.outputs.kosu != '' || needs.image.result == 'success') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
@@ -222,6 +257,8 @@ jobs:
         with:
           pattern: ankaros-qemu-*
           path: imajlar
+          run-id: ${{ needs.ready.outputs.kosu || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Arşivler
         run: |
           for arch in aarch64 x86_64; do
