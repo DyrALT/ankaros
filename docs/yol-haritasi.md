@@ -69,7 +69,7 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md)
 - [x] D: `ankaros-apps` servisi ve `ank` komutu: `.deb` kurma
 - [x] `v0.5.0`. Planın E–H adımları Faz 5'e taşındı, sonraki fazların numarası birer kaydı
 
-## Faz 5: Paket Merkezi ve diğer katmanlar (`v0.6.0`), sıradaki
+## Faz 5: Paket Merkezi ve diğer katmanlar (`v0.6.0`), tamamlandı
 
 Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 
@@ -78,9 +78,9 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 - [x] G: XWayland ([xwayland.md](xwayland.md)): xwayland-satellite ile, ilk X11 uygulamasında başlar
 - [x] H1: Fedora katmanı (`.rpm`)
 - [x] H2: AppImage
-- [ ] `v0.6.0`
+- [x] `v0.6.0`
 
-## Faz 6: x86_64 ve Windows uygulamaları (`v0.7.0`)
+## Faz 6: x86_64 ve Windows uygulamaları (`v0.7.0`), sıradaki
 
 - [x] x86_64 için imaj (Buildroot), CI'da iki mimari ([karar 0018](kararlar/0018-x86-64-imaji.md))
 - [ ] Windows katmanı: Wine ile `.exe` çalıştırma

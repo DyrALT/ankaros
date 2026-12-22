@@ -5,6 +5,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ## [Yayınlanmamış]
 
+## [0.6.0] - 2026-12-22
+
 ### Eklendi
 
 - AppImage dosyaları: `ank kur` ve Paket Merkezi bunları Debian katmanında açıyor, uygulama simgesiyle başlat
@@ -290,7 +292,8 @@ Faz 0: QEMU'da açılan en küçük ankaros sistemi ve Mac'te çalışan masaüs
 
 - `run-qemu.sh`: OrbStack klasöründeki imaj açılırken çıkan disk kilidi hatası
 
-[Yayınlanmamış]: https://github.com/DyrALT/ankaros/compare/v0.5.0...HEAD
+[Yayınlanmamış]: https://github.com/DyrALT/ankaros/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/DyrALT/ankaros/releases/tag/v0.6.0
 [0.5.0]: https://github.com/DyrALT/ankaros/releases/tag/v0.5.0
 [0.4.0]: https://github.com/DyrALT/ankaros/releases/tag/v0.4.0
 [0.3.0]: https://github.com/DyrALT/ankaros/releases/tag/v0.3.0
