@@ -59,6 +59,8 @@ ModalDialog {
             acceptText = qsTr("Sil");
         } else if (newKind === "katman-kur") {
             title = qsTr("%1 kurulsun mu?").arg(newLayer.title);
+            if (newLayer.id === "windows")
+                note = qsTr("Windows programları için gerekli, yaklaşık %1 yer kaplar.").arg(Format.layerSize("windows"));
             acceptText = qsTr("Kur");
         } else {
             title = qsTr("%1 güncellensin mi?").arg(newLayer.title);

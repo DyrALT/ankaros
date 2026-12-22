@@ -18,7 +18,8 @@ QtObject {
     ]
     property var layers: [
         { id: "debian", title: "Debian 13", installed: true, count: 4, size: 1363148 },
-        { id: "fedora", title: "Fedora 45", installed: false, count: 0, size: 0 }
+        { id: "fedora", title: "Fedora 45", installed: false, count: 0, size: 0 },
+        { id: "windows", title: "Windows", installed: false, count: 0, size: 0 }
     ]
     property var job: ({})
     property var failure: ({})
@@ -41,6 +42,7 @@ QtObject {
             { path: "/home/ankaros/İndirilenler/zoom_arm64.deb", name: "zoom_arm64.deb", folder: "İndirilenler", size: 188416 },
             { path: "/home/ankaros/İndirilenler/kalem-2.4-1.aarch64.rpm", name: "kalem-2.4-1.aarch64.rpm", folder: "İndirilenler", size: 40960 },
             { path: "/home/ankaros/İndirilenler/Cetvel-3.1-arm64.AppImage", name: "Cetvel-3.1-arm64.AppImage", folder: "İndirilenler", size: 81920 },
+            { path: "/home/ankaros/İndirilenler/7z2606-x64.exe", name: "7z2606-x64.exe", folder: "İndirilenler", size: 1621 },
             { path: "/home/ankaros/eski_amd64.deb", name: "eski_amd64.deb", folder: "Ev klasörü", size: 2048 }
         ];
     }
@@ -109,6 +111,18 @@ QtObject {
 
     function clearFailure() {
         failure = {};
+    }
+
+    function isWindowsFile(path) {
+        return /\.(exe|msi)$/i.test(path);
+    }
+
+    function openWindowsFile(path) {
+        console.log("Windows programı açılıyor:", path);
+    }
+
+    function removeWindowsApps() {
+        console.log("Windows programlarını kaldırma penceresi");
     }
 
     function launch(command) {

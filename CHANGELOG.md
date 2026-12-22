@@ -10,6 +10,10 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - Katmanlardaki uygulamalar Türkçe açılıyor ve ankaros'un yazı tiplerini kullanıyor. Eski katmanlara Paket
   Merkezi'ndeki "Güncelle" ile gelir ([docs/katmanlar.md](docs/katmanlar.md)).
 - Terminalde çalışan uygulamalar (ör. `htop`) başlat panelinde görünüyor, Terminal'de kendi penceresiyle açılıyor.
+- Windows programları: `.exe` ve `.msi` dosyaları yeni Windows katmanında (Wine) açılıyor, kurulan programlar
+  başlat panelinde görünüyor. arm64'te x86 ve x64 programları çevrilerek çalışıyor. Programlar kullanıcının
+  yetkisiyle açılıyor, root kullanılmıyor ([docs/windows.md](docs/windows.md),
+  [karar 0021](docs/kararlar/0021-windows-katmani.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Düzeltildi

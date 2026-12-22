@@ -229,7 +229,7 @@ std::vector<std::string> inLayer(const LayerInfo &layer, std::vector<std::string
     std::vector<std::string> command = {"ankaros-katman", layer.name, "--"};
     // Paket betikleri soru sormasın: cevaplayacak kimse yok, kurulum sonsuza kadar beklerdi (ör. VS
     // Code'un "Microsoft deposu eklensin mi?" sorusu). debconf varsayılan cevabı kullanır.
-    if (layer.kind == PackageKind::Deb)
+    if (usesApt(layer))
         command.insert(command.end(), {"env", "DEBIAN_FRONTEND=noninteractive"});
     command.insert(command.end(), arguments.begin(), arguments.end());
     return command;
@@ -244,7 +244,7 @@ int runInLayer(const LayerInfo &layer, const std::vector<std::string> &arguments
 // Katmanın paket yöneticisini (apt-get ya da dnf) çalıştırır, yüzdesini aşamaya yazar
 int runManager(const LayerInfo &layer, const std::vector<std::string> &arguments, Stages &stages)
 {
-    const bool deb = layer.kind == PackageKind::Deb;
+    const bool deb = usesApt(layer);
     std::vector<std::string> command = {"dnf", "-y"};
     // Değişmiş bir ayar dosyası için dpkg soru sormaz, kullanıcınınkini korur (rpm hiç sormaz)
     if (deb)
@@ -269,26 +269,26 @@ int runManager(const LayerInfo &layer, const std::vector<std::string> &arguments
 
 std::string downloadOnly(const LayerInfo &layer)
 {
-    return layer.kind == PackageKind::Deb ? "--download-only" : "--downloadonly";
+    return usesApt(layer) ? "--download-only" : "--downloadonly";
 }
 
 // Yarıda kalmış bir kurulumu (ör. bilgisayar kapandı) tamamlar, yoksa apt çalışmaz. dnf'de
 // gerekmez.
 bool repair(const LayerInfo &layer)
 {
-    return layer.kind != PackageKind::Deb || runInLayer(layer, {"dpkg", "--configure", "-a"}) == 0;
+    return !usesApt(layer) || runInLayer(layer, {"dpkg", "--configure", "-a"}) == 0;
 }
 
 // Paket listesini yeniler. dnf bunu gerektiğinde kendisi yapar.
 bool refreshLists(const LayerInfo &layer)
 {
-    return layer.kind != PackageKind::Deb || runInLayer(layer, {"apt-get", "update", "-q"}) == 0;
+    return !usesApt(layer) || runInLayer(layer, {"apt-get", "update", "-q"}) == 0;
 }
 
 std::string packageNameOf(const LayerInfo &layer, const std::string &file)
 {
     std::string name;
-    if (layer.kind == PackageKind::Deb)
+    if (usesApt(layer))
         runInLayer(layer, {"dpkg-deb", "-f", file, "Package"}, &name);
     else
         runInLayer(layer, {"rpm", "-qp", "--qf", "%{NAME}\\n", file}, &name);
@@ -315,6 +315,10 @@ int installLayer(const LayerInfo &layer, Stages &stages)
             stages.relabel(std::string(layer.title) + " açılıyor");
         else if (line == "Hazırlanıyor...")
             stages.relabel(std::string(layer.title) + " hazırlanıyor", false);
+        else if (line == "Wine indiriliyor...")
+            stages.relabel("Wine indiriliyor");
+        else if (line == "Wine kuruluyor...")
+            stages.relabel("Wine kuruluyor", false);
         const std::optional<int> percent = curlPercent(line);
         if (percent)
             stages.percent(*percent);
@@ -354,8 +358,7 @@ std::string storeIcon(const LayerInfo &layer, const std::string &package, const 
         return {};
     }
     // Aynı adlı paket iki katmanda da kurulu olabilir
-    const std::string owner =
-        layer.kind == PackageKind::Deb ? package : std::string(layer.name) + '-' + package;
+    const std::string owner = usesApt(layer) ? package : std::string(layer.name) + '-' + package;
     const std::string path =
         std::string(iconDirectory) + '/' + iconFileName(owner, id, file->extension);
     if (!writeFile(path, file->data)) {
@@ -393,7 +396,7 @@ std::vector<InstalledApp> readPackageApps(const LayerInfo &layer, const std::str
 {
     std::vector<InstalledApp> apps;
     std::string files;
-    if (layer.kind == PackageKind::Deb)
+    if (usesApt(layer))
         runInLayer(layer, {"dpkg", "-L", package}, &files);
     else
         runInLayer(layer, {"rpm", "-ql", package}, &files);
@@ -428,7 +431,7 @@ std::string unsupported(PackageKind kind)
 {
     switch (kind) {
     case PackageKind::Exe:
-        return "Windows programları henüz desteklenmiyor";
+        return "Windows programları root yetkisiyle kurulmaz, ankaros-windows ile açılır";
     default:
         return "Bilinmeyen paket türü, .deb, .rpm ve AppImage kurulur";
     }
@@ -461,7 +464,7 @@ std::string packageProblem(const std::string &path)
     if (stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode))
         return "Dosya bulunamadı: " + path;
     const PackageKind kind = packageKind(path);
-    return layerFor(kind) ? "" : unsupported(kind);
+    return layerFor(kind) && kind != PackageKind::Exe ? "" : unsupported(kind);
 }
 
 // Aşağıdaki işler alt süreçte çalışır. Hata mesajını döner, başarılıysa boş.
@@ -779,8 +782,8 @@ std::string remove(const LayerInfo &layer, const std::string &package)
     stages.next("Kaldırılıyor", false);
     // dnf artık gerekmeyen bağımlılıkları kendisi de kaldırır
     const std::vector<std::string> arguments =
-        layer.kind == PackageKind::Deb ? std::vector<std::string>{"purge", "--autoremove", package}
-                                       : std::vector<std::string>{"remove", package};
+        usesApt(layer) ? std::vector<std::string>{"purge", "--autoremove", package}
+                       : std::vector<std::string>{"remove", package};
     const bool removed = isAppImagePackage(package)
                              ? runInLayer(layer, {"rm", "-rf", appImageDirectory + package}) == 0
                              : runManager(layer, arguments, stages) == 0;
@@ -902,7 +905,7 @@ void appendLayer(const LayerInfo &layer, const std::vector<InstalledApp> &apps)
     if (packages.empty() || !installed)
         return;
 
-    const bool deb = layer.kind == PackageKind::Deb;
+    const bool deb = usesApt(layer);
     std::vector<std::string> query = {"rpm", "-q", "--qf",
                                       "%{NAME}\\t%{VERSION}-%{RELEASE}\\t%{LONGSIZE}\\n"};
     if (deb)

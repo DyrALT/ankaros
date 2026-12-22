@@ -23,6 +23,7 @@ ank katman sil debian                              # katmanı ve içine kurulanl
 |---|---|---|---|
 | `debian` (Debian 13) | `.deb`, AppImage | `apt-get` | yaklaşık 450 MB |
 | `fedora` (Fedora 45) | `.rpm` | `dnf` | yaklaşık 750 MB |
+| `windows` (Debian 13 ve Wine) | `.exe`, `.msi` | yok, program kendi kurar ([windows.md](windows.md)) | 3,2 GB |
 
 Yeni bir katman için `system/apps/appstore.h`'deki `layers` listesine, `ank`'ın `distribution` işlevine ve Paket
 Merkezi'nin `Format.js`'ine satır eklenir.

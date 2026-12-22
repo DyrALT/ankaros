@@ -41,7 +41,15 @@ struct LayerInfo
 inline constexpr LayerInfo layers[] = {
     {"debian", "Debian 13", PackageKind::Deb},
     {"fedora", "Fedora 45", PackageKind::Rpm},
+    // Debian'ın üstüne Wine (docs/windows.md). Programlar kullanıcının yetkisiyle kurulur, bu
+    // servise paket olarak gelmez.
+    {"windows", "Windows", PackageKind::Exe},
 };
+// Katmanın paketlerini apt mi yönetir (yoksa dnf)
+constexpr bool usesApt(const LayerInfo &layer)
+{
+    return layer.kind != PackageKind::Rpm;
+}
 // Bulunamazsa nullptr
 const LayerInfo *layerNamed(std::string_view name);
 // Paketin kurulduğu katman. AppImage Debian katmanında açılır.

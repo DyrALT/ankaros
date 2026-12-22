@@ -11,6 +11,44 @@ Rectangle {
     id: root
 
     property string page: "apps"
+    // Windows katmanı kurulunca açılacak program
+    property string pendingFile
+    readonly property var windowsLayer: Packages.layers.find(item => item.id === "windows") ?? null
+    readonly property bool windowsReady: (windowsLayer?.installed ?? false) && Packages.job.kind === undefined
+
+    // Paket kurulur, Windows programı kullanıcının yetkisiyle açılır. Katmanı yoksa önce o kurulur.
+    function openFile(path: string) {
+        pendingFile = "";
+        if (!Packages.isWindowsFile(path)) {
+            passwordDialog.install(path);
+        } else if (windowsReady) {
+            Packages.openWindowsFile(path);
+        } else {
+            // Katman kurulunca (ya da servisin katman listesi gelince) açılır
+            if (windowsLayer && !windowsLayer.installed) {
+                passwordDialog.layerAction("katman-kur", windowsLayer);
+                // İlerleme ve hata katmanın satırında görünür
+                page = "layers";
+            }
+            pendingFile = path;
+        }
+    }
+
+    onWindowsReadyChanged: {
+        if (!windowsReady || pendingFile.length === 0)
+            return;
+        const path = pendingFile;
+        pendingFile = "";
+        Packages.openWindowsFile(path);
+    }
+
+    Connections {
+        target: Packages
+
+        function onFailureChanged() {
+            root.pendingFile = "";
+        }
+    }
 
     readonly property var pages: [
         { id: "apps", label: qsTr("Uygulamalar") },
@@ -22,7 +60,7 @@ Rectangle {
         if (name === "pick")
             pickDialog.show();
         else if (name === "install" && Packages.files().length > 0)
-            passwordDialog.install(Packages.files()[0].path);
+            root.openFile(Packages.files()[0].path);
         else if (name === "remove" && Packages.apps.length > 0)
             passwordDialog.remove(Packages.apps[0]);
     }
@@ -101,7 +139,10 @@ Rectangle {
         id: layersPage
 
         LayersPage {
-            onActionRequested: (kind, layer) => passwordDialog.layerAction(kind, layer)
+            onActionRequested: (kind, layer) => {
+                root.pendingFile = "";
+                passwordDialog.layerAction(kind, layer);
+            }
             onDetailsRequested: failure => detailsDialog.show(failure)
         }
     }
@@ -109,7 +150,7 @@ Rectangle {
     PickDialog {
         id: pickDialog
 
-        onPicked: path => passwordDialog.install(path)
+        onPicked: path => root.openFile(path)
     }
 
     PasswordDialog {

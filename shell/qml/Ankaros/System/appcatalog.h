@@ -11,7 +11,8 @@
 // Başlat panelindeki ve alt çubuktaki uygulamaların listesi. /etc/ankaros/apps.json'dan okunur
 // (ANKAROS_APPS ortam değişkeniyle başka bir dosya verilebilir). ank kur ile kurulanlar
 // /var/lib/ankaros/uygulamalar.json'dadır (ANKAROS_USER_APPS), dosya değişince liste güncellenir.
-// Biçim: docs/uygulama-listesi.md
+// Kullanıcının Windows programları /var/lib/ankaros/windows/<kullanıcı no>/uygulamalar.json'dadır
+// (ANKAROS_WINDOWS_APPS, docs/windows.md). Biçim: docs/uygulama-listesi.md
 class AppCatalog : public QObject
 {
     Q_OBJECT
@@ -30,6 +31,9 @@ class AppCatalog : public QObject
     // AppIcon bunu AppImages üzerinden kullanır.
     Q_PROPERTY(QVariantMap icons READ icons NOTIFY changed)
 
+    // Windows programlarının adları (Paket Merkezi)
+    Q_PROPERTY(QStringList windowsApps READ windowsApps NOTIFY changed)
+
 public:
     explicit AppCatalog(QObject *parent = nullptr);
 
@@ -37,6 +41,7 @@ public:
     QStringList pinned() const { return m_pinned; }
     QStringList launchable() const;
     QVariantMap icons() const { return m_icons; }
+    QStringList windowsApps() const { return m_windowsApps; }
 
     // Uygulamanın komutu. Komutu olmayan (henüz yazılmamış) uygulamalar için boş döner.
     Q_INVOKABLE QString command(const QString &name) const;
@@ -50,12 +55,15 @@ signals:
 
 private:
     void reload();
+    void loadWindowsApps();
 
     QString m_systemPath;
     QString m_userPath;
+    QString m_windowsPath;
     QFileSystemWatcher m_watcher;
     QStringList m_names;
     QStringList m_pinned;
+    QStringList m_windowsApps;
     QHash<QString, QString> m_commands;
     QVariantMap m_icons;
     QHash<QString, QString> m_namesByAppId;

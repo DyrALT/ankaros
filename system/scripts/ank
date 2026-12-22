@@ -1,12 +1,14 @@
 #!/bin/sh
 # ank: başka sistemlerin uygulamaları için komut satırı (docs/katmanlar.md, karar 0016).
 #
-#   ank kur DOSYA                       .deb, .rpm ya da AppImage kurar, başlat panelinde görünür
+#   ank kur DOSYA                       .deb, .rpm ya da AppImage kurar, başlat panelinde görünür.
+#                                       .exe ve .msi dosyalarını Windows katmanında açar
 #   ank kaldir PAKET                    ank ile kurulan paketi kaldırır (iki katmanda da varsa:
 #                                       fedora/PAKET)
 #   ank liste                           ank ile kurulan paketler
 #   ank katman liste                    kurulu katmanlar
-#   ank katman kur debian               katmanı indirip kurar (root): debian (.deb), fedora (.rpm)
+#   ank katman kur debian               katmanı indirip kurar (root): debian (.deb), fedora (.rpm),
+#                                       windows (.exe, Wine)
 #   ank katman hazirla debian           Türkçe dil ayarını ve yazı tiplerini kurar (root). kur bunu
 #                                       kendisi yapar, eski katmanlar için
 #   ank katman sil debian               katmanı ve içine kurulanları siler (root)
@@ -20,15 +22,21 @@ LAYERS=/var/lib/ankaros/katmanlar
 # klasördeki SHA256SUMS'tan, HTTPS üzerinden denetlenir.
 SOURCE="${ANK_KAYNAK:-https://images.linuxcontainers.org/images}"
 
+# Windows katmanı Debian'ın üstüne Wine'dır (docs/windows.md, karar 0021). arm64'te Hangover: Wine ile
+# x86 çevirmenlerinin (FEX, box64) birleşimi. Debian deposunda yok, sürümü ve özeti burada sabittir.
+HANGOVER_VERSION=11.16
+HANGOVER_SHA256=b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a
+HANGOVER_SOURCE="${ANK_HANGOVER_KAYNAK:-https://github.com/AndreRH/hangover/releases/download/hangover-$HANGOVER_VERSION}"
+
 fail() { echo "ank: $*" >&2; exit 1; }
 need_root() { [ "$(id -u)" = 0 ] || fail "bu komut root yetkisi ister"; }
 
 # Katman adı -> kaynaktaki dağıtım yolu
 distribution() {
   case "$1" in
-    debian) echo "debian/trixie" ;;
+    debian | windows) echo "debian/trixie" ;;
     fedora) echo "fedora/45" ;;
-    *) fail "bilinmeyen katman: $1 (bilinenler: debian, fedora)" ;;
+    *) fail "bilinmeyen katman: $1 (bilinenler: debian, fedora, windows)" ;;
   esac
 }
 
@@ -76,6 +84,8 @@ layer_install() {
   actual=$(sha256sum "$work/rootfs.tar.xz" | cut -d ' ' -f 1)
   [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "SHA-256 özeti tutmuyor, katman kurulmadı"
 
+  [ "$name" != windows ] || wine_download "$work"
+
   echo "Açılıyor..."
   mkdir -p "$work/kok"
   unxz -c "$work/rootfs.tar.xz" | tar -x -C "$work/kok"
@@ -90,9 +100,59 @@ layer_install() {
   mv "$work/kok" "$LAYERS/$name/kok"
   mv "$work/surum" "$LAYERS/$name/surum"
   layer_prepare "$name"
+  if [ "$name" = windows ]; then
+    # Wine'sız bir Windows katmanı kurulu görünmesin
+    wine_install "$work" || { rm -rf "${LAYERS:?}/$name"; fail "Wine kurulamadı"; }
+  fi
   # Paket Merkezi'nin gösterdiği boyut (KiB). Paket işlerinden sonra ankaros-apps yeniler.
   du -sk "$LAYERS/$name/kok" | cut -f1 > "$LAYERS/$name/boyut"
   echo "Kuruldu: $name. Denemek için: ank katman calistir $name -- cat /etc/os-release"
+}
+
+# Wine'ın paketlerini indirir (arm64). x86_64'te apt indirir.
+wine_download() {
+  [ "$(architecture)" = arm64 ] || return 0
+  echo "Wine indiriliyor..."
+  curl -fSL --progress-bar -o "$1/wine.tar" \
+    "$HANGOVER_SOURCE/hangover_${HANGOVER_VERSION}_debian13_trixie_arm64.tar"
+  [ "$(sha256sum "$1/wine.tar" | cut -d ' ' -f 1)" = "$HANGOVER_SHA256" ] \
+    || fail "Wine'ın SHA-256 özeti tutmuyor, katman kurulmadı"
+}
+
+wine_install() {
+  echo "Wine kuruluyor..."
+  packages="$LAYERS/windows/kok/var/tmp/ankaros-wine"
+  mkdir -p "$packages"
+  [ ! -f "$1/wine.tar" ] || tar -x -f "$1/wine.tar" -C "$packages"
+  # Geliştirme dosyaları (130 MB) kurulmaz
+  # shellcheck disable=SC2016  # değişkenler katmandaki kabuğun
+  ankaros-katman windows -- sh -eu -c '
+    export DEBIAN_FRONTEND=noninteractive
+    install() {
+      apt-get install -y -q --no-install-recommends \
+        -o Dpkg::Options::="--path-exclude=/usr/include/wine/*" \
+        -o Dpkg::Options::="--path-exclude=/usr/lib/wine/*/*.a" "$@"
+    }
+    common="fonts-liberation libcups2t64 libegl1 libfontconfig1 libfreetype6 libgl1 libgl1-mesa-dri
+      libgnutls30t64 libvulkan1 libxcomposite1 libxcursor1 libxfixes3 libxi6 libxinerama1 libxrandr2
+      libxrender1 mesa-vulkan-drivers"
+    if [ "$(dpkg --print-architecture)" = amd64 ]; then
+      dpkg --add-architecture i386
+      apt-get update -q
+      install wine wine64 wine32:i386 $common
+    else
+      apt-get update -q
+      # apt yalnızca "/" ile başlayan adı dosya sayar
+      install /var/tmp/ankaros-wine/*.deb $common
+    fi
+    apt-get clean
+  '
+  result=$?
+  rm -rf "$packages"
+  # Herkes kendi klasörünü açar (/tmp gibi), içini yalnızca sahibi görür
+  mkdir -p /var/lib/ankaros/windows
+  chmod 1777 /var/lib/ankaros/windows
+  return "$result"
 }
 
 # Dağıtımın kendi dosyalarına ankaros'un eklediği ayarlar. Yinelenebilir: Paket Merkezi katmanı
@@ -152,7 +212,7 @@ case "${1:-}" in
   kur|kaldir|liste) exec /usr/libexec/ankaros/ank-paket "$@" ;;
 esac
 
-[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 command="$2"
 shift 2
 case "$command" in

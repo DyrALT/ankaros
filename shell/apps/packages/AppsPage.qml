@@ -22,10 +22,15 @@ Item {
     readonly property bool installing: job.kind === "kur"
     readonly property var failure: Packages.failure
     readonly property bool failed: failure.kind === "kur" || failure.kind === "kaldir"
-    readonly property bool empty: Packages.apps.length === 0 && !installing && !failed
+    // Paketler ve kullanıcının Windows programları (docs/windows.md)
+    readonly property var allApps: Packages.apps.concat(AppCatalog.windowsApps.map(name => ({
+        package: name.toLowerCase(), name: name, layer: "Windows", layerId: "windows",
+        version: "", size: 0, launchable: true
+    })))
+    readonly property bool empty: allApps.length === 0 && !installing && !failed
     readonly property var visibleApps: {
         const query = search.text.trim().toLocaleLowerCase();
-        return Packages.apps.filter(app => query.length === 0
+        return root.allApps.filter(app => query.length === 0
             || app.name.toLocaleLowerCase().includes(query) || app.package.includes(query));
     }
 
@@ -151,7 +156,12 @@ Item {
                             primary: false
                             text: qsTr("Kaldır")
                             enabled: !root.busy
-                            onClicked: root.removeRequested(row.modelData)
+                            onClicked: {
+                                if (row.modelData.layerId === "windows")
+                                    Packages.removeWindowsApps();
+                                else
+                                    root.removeRequested(row.modelData);
+                            }
                         }
 
                         PushButton {

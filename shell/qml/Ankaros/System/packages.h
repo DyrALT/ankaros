@@ -39,8 +39,8 @@ public:
     QVariantMap failure() const { return m_failure; }
     bool pending() const { return m_pending; }
 
-    // Ev klasöründeki ve alt klasörlerindeki .deb ve .rpm dosyaları, yeniden eskiye: { path, name,
-    // folder, size (KiB) }
+    // Ev klasöründeki ve alt klasörlerindeki .deb, .rpm, AppImage, .exe ve .msi dosyaları, yeniden
+    // eskiye: { path, name, folder, size (KiB) }
     Q_INVOKABLE QVariantList files() const;
     // Dosyanın bilgileri: { package, version, maintainer, size (KiB), layer (katman kimliği), error
     // }
@@ -53,6 +53,11 @@ public:
     Q_INVOKABLE void clearFailure();
     // Uygulamayı açar (AppCatalog'daki komut)
     Q_INVOKABLE void launch(const QString &command) const;
+    // Windows programı mı (.exe, .msi). Kurulmaz, kullanıcının yetkisiyle açılır (docs/windows.md).
+    Q_INVOKABLE bool isWindowsFile(const QString &path) const;
+    Q_INVOKABLE void openWindowsFile(const QString &path) const;
+    // Wine'ın program kaldırma penceresi
+    Q_INVOKABLE void removeWindowsApps() const;
 
 signals:
     void changed();

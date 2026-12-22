@@ -51,7 +51,7 @@ Uyumluluk katmanları. Kendi paket biçimimizden (karar 0012) vazgeçiyoruz.
   - `.deb` → Debian
   - `.rpm` → Fedora
   - AppImage → Debian katmanında çalışır
-  - `.exe` → Windows katmanı (Wine), x86_64 desteğinden sonra
+  - `.exe` → Windows katmanı (Wine), x86_64 desteğinden sonra (güncel hali: [karar 0021](0021-windows-katmani.md))
 - Kurulan uygulamanın `.desktop` dosyası ve simgesi ankaros'un uygulama listesine eklenir. Uygulama
   başlat panelinde ve alt çubukta diğerleri gibi görünür, compositor'da kendi penceresiyle açılır.
 - Kurma, kaldırma ve katman yönetimi root olarak çalışan bir serviste toplanır. `ank` komutu ve

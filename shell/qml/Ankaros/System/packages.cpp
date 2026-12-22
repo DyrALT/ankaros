@@ -304,7 +304,8 @@ QVariantList Packages::files() const
     const QDir home = QDir::home();
     QFileInfoList found;
     const QStringList filter = {QStringLiteral("*.deb"), QStringLiteral("*.rpm"),
-                                QStringLiteral("*.AppImage")};
+                                QStringLiteral("*.AppImage"), QStringLiteral("*.exe"),
+                                QStringLiteral("*.msi")};
     found += home.entryInfoList(filter, QDir::Files | QDir::Readable);
     for (const QString &folder : home.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
         found += QDir(home.filePath(folder)).entryInfoList(filter, QDir::Files | QDir::Readable);
@@ -389,4 +390,23 @@ void Packages::launch(const QString &command) const
     const QString program = arguments.takeFirst();
     if (!QProcess::startDetached(program, arguments, QDir::homePath()))
         qCWarning(lcPackages) << "Başlatılamadı:" << command;
+}
+
+bool Packages::isWindowsFile(const QString &path) const
+{
+    return path.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) ||
+           path.endsWith(QLatin1String(".msi"), Qt::CaseInsensitive);
+}
+
+void Packages::openWindowsFile(const QString &path) const
+{
+    if (!QProcess::startDetached(QStringLiteral("ankaros-windows"), {path}, QDir::homePath()))
+        qCWarning(lcPackages) << "Başlatılamadı:" << path;
+}
+
+void Packages::removeWindowsApps() const
+{
+    if (!QProcess::startDetached(QStringLiteral("ankaros-windows"), {QStringLiteral("--kaldir")},
+                                 QDir::homePath()))
+        qCWarning(lcPackages) << "Kaldırma penceresi açılamadı";
 }

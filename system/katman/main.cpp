@@ -108,7 +108,7 @@ int main(int argc, char *argv[])
     const auto paths =
         ankaros::sharedPaths(uid == 0 || !home ? "" : home, uid == 0 || !runtime ? "" : runtime);
     for (const auto &path : paths) {
-        // Kabuksuz bir imajda yazı tipi klasörü olmayabilir
+        // Kabuksuz bir imajda yazı tipi, Windows katmanı kurulmadıysa programların klasörü yoktur
         if (access(path.source.c_str(), F_OK) != 0)
             continue;
         const std::string target = root + path.target;
@@ -130,8 +130,12 @@ int main(int argc, char *argv[])
     if (chdir(root.c_str()) != 0 || syscall(SYS_pivot_root, ".", ".") != 0 ||
         umount2(".", MNT_DETACH) != 0)
         return fail("katmana geçilemedi");
-    if (chdir(home && uid != 0 ? home : "/") != 0 && chdir("/") != 0)
+    // Uygulamanın başka bir klasörde başlaması istenmiş olabilir (ankaros-windows)
+    const char *folder = std::getenv("ANKAROS_KATMAN_KLASOR");
+    if ((!folder || chdir(folder) != 0) && chdir(home && uid != 0 ? home : "/") != 0 &&
+        chdir("/") != 0)
         return fail("klasör");
+    unsetenv("ANKAROS_KATMAN_KLASOR");
     // ankaros'un kabuk istemi bash biçimindedir, katmandaki /bin/sh onu olduğu gibi yazardı
     unsetenv("PS1");
     // Katmanın kendi programları önce
