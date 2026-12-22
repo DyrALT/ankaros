@@ -8,6 +8,12 @@
 
 pids=""
 status=0
+stopping=""
+# Oturum kapanırken sinyal bütün gruba gelir. Betik hemen ölmez, compositor'ın kapanmasını bekler:
+# ankaros-session betik bitince giriş ekranını açar, eski compositor ekranı (DRM master) henüz
+# bırakmamışsa yenisi onu devralamaz ve ekran siyah kalır. Yakalanan sinyal, çocuk süreçlerde
+# varsayılana döner, onlar her zamanki gibi kapanır.
+trap 'stopping=1' TERM HUP
 
 if [ "$1" != "--login" ]; then
   runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -59,8 +65,11 @@ if [ "$1" != "--login" ]; then
 fi
 
 # exec kullanılmaz: compositor çıkınca ses servisleri de durdurulmalı
-/usr/bin/ankaros-compositor "$@"
-status=$?
+# (kapatma isteği compositor'dan önce geldiyse hiç başlatılmaz)
+if [ -z "$stopping" ]; then
+  /usr/bin/ankaros-compositor "$@"
+  status=$?
+fi
 
 # shellcheck disable=SC2086
 [ -n "$pids" ] && kill $pids 2>/dev/null
