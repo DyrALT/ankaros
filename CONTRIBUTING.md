@@ -63,7 +63,8 @@ Geriye uyumsuz bir değişiklikte türden sonra `!` eklenir ve gövdeye `BREAKIN
    beklenmez: Buildroot'un paketleri değişince baştan derlenir, bir saati bulur. İmajı etkileyen bir
    değişiklik yerelde derlenip QEMU ya da UTM'de denenir, PR'ın "Nasıl test edildi?" bölümüne yazılır.
    CI imajı `main`'de yeniden derleyip açılış testinden geçirir. Yalnızca ankaros'un kendi kodu
-   değiştiyse bu, önbellekteki Buildroot çıktısının üstüne 10 dakika kadar sürer. Orada kırmızı olursa
+   değiştiyse bu, önbellekteki Buildroot çıktısının üstüne 10 dakika kadar sürer. Önbellek silinmesin diye
+   haftada iki kez kendiliğinden de çalışır. Orada kırmızı olursa
    ilk iş onu düzeltmektir.
 5. Birleştirme yöntemi **squash merge**. PR başlığı Conventional Commits biçiminde olmalı, çünkü
    `main`'deki commit mesajı o olur.
@@ -117,8 +118,9 @@ CHANGELOG'daki `[Yayınlanmamış]` bölümü o sürümün başlığına dönü�
 sürüm depo kökündeki [VERSION](VERSION) dosyasından gelir (`external/board/qemu/post-build.sh` okur). Sürümü
 hazırlayan PR, CHANGELOG ile birlikte bu dosyayı da `X.Y.Z` olarak günceller.
 
-Etiket gönderilince `imaj.yml` iki mimarinin imajını derler. İkisi de QEMU açılış testini geçerse GitHub
-Release oluşturulur, `ankaros-vX.Y.Z-aarch64.tar.gz`, `ankaros-vX.Y.Z-x86_64.tar.gz` ve `SHA256SUMS` eklenir.
+Etiket gönderilince `imaj.yml` aynı commit'in `main`'de derlenip QEMU açılış testini geçmiş imajlarını kullanır.
+`main`'deki derleme sürüyorsa bitmesini bekler, imaj yoksa (başarısız, iptal ya da 14 günden eski) kendisi derler
+ve dener. İki mimari de testi geçtiyse GitHub Release oluşturulur, `ankaros-vX.Y.Z-aarch64.tar.gz`, `ankaros-vX.Y.Z-x86_64.tar.gz` ve `SHA256SUMS` eklenir.
 Notu [.github/surum-notu.md](.github/surum-notu.md) ile CHANGELOG'daki `## [X.Y.Z]` bölümünden oluşur. Bu yüzden
 etiket, CHANGELOG'u hazırlayan PR birleştikten sonra `main`'e konur:
 
@@ -128,8 +130,8 @@ git tag -a v0.5.0 -m "ankaros v0.5.0"
 git push origin v0.5.0
 ```
 
-Bölüm yoksa ya da etiket `main`'de değilse Release oluşturulmaz. x86_64 derlemesi önbelleksiz birkaç saat
-sürebilir. Bir mimari başarısız olursa Release hiç oluşturulmaz, koşu yeniden başlatılınca var olan Release
+Bölüm yoksa ya da etiket `main`'de değilse Release oluşturulmaz. `main`'deki derleme bittiyse
+yayın birkaç dakikada çıkar, önbelleksiz derleme 3-4 saat sürebilir. Bir mimari başarısız olursa Release hiç oluşturulmaz, koşu yeniden başlatılınca var olan Release
 güncellenir.
 
 ## Buildroot'u güncellemek
