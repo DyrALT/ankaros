@@ -6,6 +6,7 @@
 #include <QFont>
 #include <QList>
 #include <QQuickPaintedItem>
+#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
 #include <memory>
@@ -28,6 +29,9 @@ class TerminalView : public QQuickPaintedItem
     Q_PROPERTY(QColor selectionColor MEMBER m_selectionColor NOTIFY colorsChanged)
     // 16 ANSI rengi: 0-7 normal, 8-15 parlak
     Q_PROPERTY(QList<QColor> ansiColors MEMBER m_palette NOTIFY colorsChanged)
+    // Kabuğa verilecek ek ortam değişkenleri ("AD=değer"). Kabuk başlarken okunur, sonradan
+    // değiştirmek çalışan kabuğu etkilemez. Ör. ANKAROS_ACCENT_RGB (istemin rengi, karar 0020).
+    Q_PROPERTY(QStringList environment MEMBER m_environment)
     // Sekmenin başlığı: programın verdiği başlık ya da "kullanıcı@makine: ~" / klasörün adı
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
@@ -86,6 +90,7 @@ private:
 
     std::unique_ptr<TerminalScreen> m_screen;
     PtyProcess *m_pty = nullptr;
+    QStringList m_environment;
     QTimer *m_titleTimer = nullptr;
     QFont m_font;
     QFont m_boldFont;

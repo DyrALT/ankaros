@@ -3,6 +3,7 @@
 #include "config.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace ankaros {
 
@@ -51,6 +52,16 @@ std::vector<std::string> greeterAppearance(const std::string &shellConf)
                        wallpaper == "kehribar" || wallpaper == "gece";
     if (onLock != "false" && known)
         environment.push_back("ANKAROS_WALLPAPER=" + wallpaper);
+    // Vurgu rengi yalnızca kullanıcı seçtiyse ve "#rrggbb" biçimindeyse (karar 0020). Seçmediyse
+    // giriş ekranı onu kendi duvar kağıdından türetir.
+    std::string accent = appearanceValue(shellConf, "accentColor");
+    if (accent.size() == 9 && accent.front() == '"' && accent.back() == '"')
+        accent = accent.substr(1, 7); // Qt bazı değerleri tırnakla yazar
+    const bool color = accent.size() == 7 && accent[0] == '#' &&
+                       std::all_of(accent.begin() + 1, accent.end(),
+                                   [](unsigned char c) { return std::isxdigit(c) != 0; });
+    if (appearanceValue(shellConf, "accentMode") == "custom" && color)
+        environment.push_back("ANKAROS_ACCENT=" + accent);
     return environment;
 }
 

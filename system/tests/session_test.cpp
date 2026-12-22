@@ -67,6 +67,25 @@ static void forwardsAppearanceToGreeter()
     CHECK(greeterAppearance("").empty());
 }
 
+static void forwardsAccentToGreeter()
+{
+    const auto env = greeterAppearance("[appearance]\naccentMode=custom\naccentColor=#2f7fae\n");
+    CHECK_EQ(env.size(), 1u);
+    if (env.size() == 1)
+        CHECK_EQ(env[0], "ANKAROS_ACCENT=#2f7fae");
+    // Qt'nin tırnaklı yazımı da okunur
+    const auto quoted =
+        greeterAppearance("[appearance]\naccentMode=custom\naccentColor=\"#2F7FAE\"\n");
+    CHECK_EQ(quoted.size(), 1u);
+    if (quoted.size() == 1)
+        CHECK_EQ(quoted[0], "ANKAROS_ACCENT=#2F7FAE");
+    // Duvar kağıdından türetiliyorsa ya da renk geçersizse iletilmez
+    CHECK(greeterAppearance("[appearance]\naccentMode=wallpaper\naccentColor=#2f7fae\n").empty());
+    CHECK(greeterAppearance("[appearance]\naccentMode=custom\naccentColor=#2f7fa\n").empty());
+    CHECK(greeterAppearance("[appearance]\naccentMode=custom\naccentColor=red;rm\n").empty());
+    CHECK(greeterAppearance("[appearance]\naccentMode=custom\naccentColor=#2f7fzz\n").empty());
+}
+
 static void forwardsKeyboardLayout()
 {
     const auto f = keyboardEnvironment("[appearance]\nkeyboardLayout=tr-f\n", false);
@@ -191,6 +210,7 @@ int main()
     replacesShadowHash();
     readsAndWritesConfig();
     forwardsAppearanceToGreeter();
+    forwardsAccentToGreeter();
     forwardsKeyboardLayout();
     choosesDisplayScale();
 #ifdef __linux__

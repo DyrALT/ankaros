@@ -6,7 +6,7 @@ else()
     qt_add_library(ankaros_ui STATIC)
 endif()
 
-set_source_files_properties(Theme.qml AppImages.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(Theme.qml AppImages.qml WallpaperPalettes.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(ankaros_ui
     URI Ankaros.UI
@@ -33,9 +33,14 @@ qt_add_qml_module(ankaros_ui
         ToggleSwitch.qml
         WindowTitleBar.qml
         Wallpaper.qml
+        WallpaperPalettes.qml
     SOURCES
         appearance.h
         appearance.cpp
+        accent.h
+        accent.cpp
+        accentcolor.h
+        accentcolor.cpp
     RESOURCES
         fonts/Inter-Regular.ttf
         fonts/Inter-Medium.ttf

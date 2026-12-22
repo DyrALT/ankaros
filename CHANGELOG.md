@@ -7,6 +7,10 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Eklendi
 
+- Vurgu rengi değiştirilebiliyor: varsayılan olarak duvar kağıdından türetiliyor (Bozkır'da hardal, Gece'de
+  çivit mavisi), Ayarlar › Görünüm › Vurgu rengi'nden sekiz hazır renkten biri de seçilebiliyor. Renk okunur
+  kalsın diye gerekirse açılıp koyulaştırılıyor. Masaüstüne, Ayarlar'a, Terminal'e (istem dahil) ve giriş
+  ekranına anında yansıyor ([karar 0020](docs/kararlar/0020-vurgu-rengi.md)).
 - Terminal'de sekmeler sürüklenerek sıralanıyor, çubuğun dışına bırakılan sekme yeni bir pencereye taşınıyor
   (içinde çalışan program kesilmiyor). Terminal birden çok pencere açabiliyor (Ctrl+Shift+N). Bir uygulamanın
   ikinci ve sonraki pencereleri farenin olduğu yerde açılıyor ([docs/terminal.md](docs/terminal.md)).

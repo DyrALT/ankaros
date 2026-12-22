@@ -18,9 +18,10 @@ struct SessionConfig
 SessionConfig parseSessionConfig(const std::string &text);
 
 // Kullanıcının görünüm ayarlarından (~/.config/ankaros/shell.conf, [appearance] bölümü, Qt'nin INI
-// biçimi) giriş ekranına iletilecek ortam değişkenleri: ANKAROS_DARK_MODE ve kullanıcı duvar
-// kağıdını kilitte de istiyorsa ANKAROS_WALLPAPER. Giriş ekranı başka bir kullanıcıyla çalıştığı
-// için dosyayı kendisi okuyamaz (karar 0015).
+// biçimi) giriş ekranına iletilecek ortam değişkenleri: ANKAROS_DARK_MODE, kullanıcı duvar
+// kağıdını kilitte de istiyorsa ANKAROS_WALLPAPER, vurgu rengini kendisi seçtiyse ANKAROS_ACCENT
+// (karar 0020). Giriş ekranı başka bir kullanıcıyla çalıştığı için dosyayı kendisi okuyamaz
+// (karar 0015).
 std::vector<std::string> greeterAppearance(const std::string &shellConf);
 
 // Kullanıcının klavye düzeni (shell.conf, [appearance] keyboardLayout: "tr", "tr-f" ya da "us")

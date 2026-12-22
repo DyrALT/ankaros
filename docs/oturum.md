@@ -103,8 +103,10 @@ ankarosctl restart ankaros-session        # giriş ekranını ya da masaüstün�
   1000 ve üstü olan ilk kullanıcıyı gösterir. Sağ altta yeniden başlat ve kapat düğmeleri vardır.
   Giriş ekranı kullanıcının dosyalarını okuyamaz. Oturum yöneticisi bu kullanıcının temasını ve duvar
   kağıdını (`~/.config/ankaros/shell.conf`) okuyup `ANKAROS_DARK_MODE` ve `ANKAROS_WALLPAPER` ortam
-  değişkenleriyle giriş ekranına verir. Ayarlar › Duvar kağıdı'nda "Kilit ve giriş ekranında da kullan"
-  kapalıysa giriş ve kilit ekranında Ankara Taşı görünür.
+  değişkenleriyle giriş ekranına verir. Kullanıcı vurgu rengini kendisi seçtiyse o da `ANKAROS_ACCENT`
+  (`#rrggbb`) ile gider, seçmediyse giriş ekranı rengi duvar kağıdından türetir (karar 0020). Ayarlar ›
+  Duvar kağıdı'nda "Kilit ve giriş ekranında da kullan" kapalıysa giriş ve kilit ekranında Ankara Taşı
+  görünür.
 - **Klavye düzeni:** Ayarlar › Klavye ve dil'den seçilir (Türkçe Q, Türkçe F, İngilizce ABD) ve
   `shell.conf`'a (`keyboardLayout`) yazılır.
   - **Anında uygulanması:** Compositor seçimi uygulamalara Wayland klavye haritasıyla hemen geçirir. Kendi

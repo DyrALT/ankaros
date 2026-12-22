@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 class QSocketNotifier;
 
@@ -16,7 +17,8 @@ public:
     explicit PtyProcess(QObject *parent = nullptr);
     ~PtyProcess() override;
 
-    bool start(int rows, int columns);
+    // environment: kabuğa eklenecek ortam değişkenleri, "AD=değer"
+    bool start(int rows, int columns, const QStringList &environment = {});
     void write(const char *data, size_t size);
     void resize(int rows, int columns);
     // Ön plandaki sürecin çalışma klasörü (sekme başlığı için), bilinmiyorsa boş

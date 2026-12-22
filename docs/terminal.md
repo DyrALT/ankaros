@@ -26,7 +26,7 @@ ankaros'un kendi terminali `ankaros-terminal`. Kodu `shell/apps/terminal/` klas�
 - 5000 satırlık kaydırma geçmişi (fare tekerleği, Shift+PageUp/PageDown)
 - Yazı tipi JetBrains Mono (SIL OFL, uygulamaya gömülü). Boyutu Ctrl+artı/eksi ile değişir, saklanır
   (`~/.config/ankaros/ankaros-terminal.conf`).
-- Renkler temayla birlikte değişir. İmleç ve seçim vurgu renginde.
+- Renkler temayla birlikte değişir. İmleç, seçim ve istemdeki kullanıcı adı vurgu renginde (karar 0020).
 
 ## Kısayollar
 
@@ -56,7 +56,9 @@ Ekran her değiştiğinde görünen satırlar QPainter ile çizilir. Aynı biçi
 çizilir. Bu, yazılımsal çizimde (QEMU, softpipe) bile akıcı. Çok büyük çıktıda (ör. `cat` ile büyük bir
 dosya) bir okumada en çok 256 KB işlenir, arayüz donmaz.
 
-Kabuk istemi ve `ls` renkleri imajdaki `/etc/profile.d/ankaros-kabuk.sh`'tan gelir. Masaüstünde açılan
+Kabuk istemi ve `ls` renkleri imajdaki `/etc/profile.d/ankaros-kabuk.sh`'tan gelir. İstemin rengini
+Terminal kabuğa `ANKAROS_ACCENT_RGB` (`r;g;b`) ile verir. Vurgu rengi değişince açık sekmelerin istemi eski
+renkte kalır, yeni sekmeler yeni rengi alır. Masaüstünde açılan
 kabukta `QT_QPA_PLATFORM` Wayland kalır, oradan başlatılan Qt uygulamaları pencere olarak açılır.
 
 ## Geliştirme

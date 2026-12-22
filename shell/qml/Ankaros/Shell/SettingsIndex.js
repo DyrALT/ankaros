@@ -5,6 +5,8 @@
 const entries = [
     { title: "Açık ve koyu tema", page: "appearance", pageTitle: "Görünüm",
       keywords: "tema açık koyu karanlık gece mod renk görünüm" },
+    { title: "Vurgu rengi", page: "appearance", pageTitle: "Görünüm",
+      keywords: "vurgu renk renkli tema duvar kağıdı turuncu mavi yeşil mor accent" },
     { title: "Pencere düğmeleri", page: "appearance", pageTitle: "Görünüm",
       keywords: "pencere düğme kapat küçült büyüt sol sağ simge renkli daire" },
     { title: "Duvar kağıdı", page: "wallpaper", pageTitle: "Duvar kağıdı",
