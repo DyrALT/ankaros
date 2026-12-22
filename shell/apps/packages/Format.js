@@ -39,5 +39,5 @@ function layerSize(id) {
 
 // Katmanın kurduğu dosya türü
 function layerFiles(id) {
-    return id === "fedora" ? ".rpm" : ".deb";
+    return id === "fedora" ? ".rpm paketleri" : ".deb ve AppImage";
 }

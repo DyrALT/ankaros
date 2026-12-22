@@ -1,6 +1,6 @@
 # Paket Merkezi
 
-`ankaros-packages` (`shell/apps/packages/`): `.deb` ve `.rpm` dosyalarını kurar, kurulu uygulamaları ve uyumluluk
+`ankaros-packages` (`shell/apps/packages/`): `.deb`, `.rpm` ve AppImage dosyalarını kurar, kurulu uygulamaları ve uyumluluk
 katmanlarını yönetir. Tasarımı Figma'da "Faz 5 · Paket Merkezi" sayfasındadır.
 
 Uygulama kullanıcının yetkisiyle çalışır. Kurma, kaldırma ve katman işlerini root servisi `ankaros-apps` yapar
@@ -15,9 +15,10 @@ Uygulama kullanıcının yetkisiyle çalışır. Kurma, kaldırma ve katman işl
 
 ## Dosyadan kurma
 
-1. "Paket seç" ev klasöründeki ve bir alt düzeydeki klasörlerdeki `.deb` ve `.rpm` dosyalarını yeniden eskiye listeler.
+1. "Paket seç" ev klasöründeki ve bir alt düzeydeki klasörlerdeki `.deb`, `.rpm` ve AppImage dosyalarını yeniden eskiye listeler.
 2. Onay penceresi paketin adını, yayıncısını, sürümünü ve boyutunu gösterir. Bilgiler `.deb`'in
-   `control` bölümünden (`debpackage.cpp`) ya da `.rpm`'in başlığından (`rpmpackage.cpp`) okunur. Dosya güvenilmez olduğu için bunu root servisi değil, uygulama
+   `control` bölümünden (`debpackage.cpp`) ya da `.rpm`'in başlığından (`rpmpackage.cpp`) okunur. AppImage'ın
+   işlemcisi ELF başlığından, adı ve sürümü dosya adından gelir (`appimagefile.cpp`). Dosya güvenilmez olduğu için bunu root servisi değil, uygulama
    kullanıcının yetkisiyle yapar, boyutlar sınırlıdır. Başka bir işlemci için olan paket burada reddedilir.
 3. Şifre doğruysa pencere kapanır, listede aşama ve yüzde görünür. "Durdur" yalnızca indirme aşamalarında
    etkindir: paket kurulurken kesmek katmanı bozabilir.

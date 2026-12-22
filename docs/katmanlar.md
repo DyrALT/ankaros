@@ -7,7 +7,7 @@ Başka dağıtımların uygulamaları, o dağıtımın kendi kök dosya sistemin
 ## Komutlar
 
 ```bash
-ank kur ./uygulama.deb                             # paketi kurar (.deb ya da .rpm), başlat panelinde görünür
+ank kur ./uygulama.deb                             # .deb, .rpm ya da AppImage kurar, başlat panelinde görünür
 ank kaldir uygulama                                # ank ile kurulan paketi kaldırır
 ank kaldir fedora/uygulama                         # aynı paket iki katmanda da kuruluysa
 ank liste                                          # ank ile kurulan paketler
@@ -20,7 +20,7 @@ ank katman sil debian                              # katmanı ve içine kurulanl
 
 | Katman | Paketler | Paket yöneticisi | Kurulunca kapladığı yer |
 |---|---|---|---|
-| `debian` (Debian 13) | `.deb` | `apt-get` | yaklaşık 450 MB |
+| `debian` (Debian 13) | `.deb`, AppImage | `apt-get` | yaklaşık 450 MB |
 | `fedora` (Fedora 45) | `.rpm` | `dnf` | yaklaşık 750 MB |
 
 Yeni bir katman için `system/apps/appstore.h`'deki `layers` listesine, `ank`'ın `distribution` işlevine ve Paket
@@ -44,7 +44,8 @@ ona `ank-paket` üzerinden bağlanır.
   gizli olmayan ve terminalde çalışmayanlar `/var/lib/ankaros/uygulamalar.json`'a yazılır. Başlat paneli
   dosyayı izler, oturumu yeniden başlatmak gerekmez. Kayıt `kurulu.tsv`'dedir.
 - **Simgeler:** `.desktop` dosyasındaki `Icon=` katmanda aranır: değer mutlak yolsa o dosya, değilse
-  `usr/share/icons/hicolor/scalable/apps/<ad>.svg`, sonra `hicolor/<N>x<N>/apps/<ad>.png` (en büyük boyut),
+  `usr/share/icons/hicolor/<N>x<N>/apps/<ad>.png` (128 ve üstü, en büyüğü), sonra `scalable/apps/<ad>.svg`,
+  sonra küçük PNG'ler (Qt'nin SVG desteği sınırlıdır, bazı simgeleri açamaz),
   sonra `usr/share/pixmaps/<ad>.{svg,png}`. Bulunan resim `/var/lib/ankaros/simgeler/`e kopyalanır, yolu
   kayda ve `uygulamalar.json`'a `icon` alanı olarak yazılır, kaldırınca silinir. Katmanın içeriği güvenilmez:
   yol katman kökünün dışına çıkamaz, sembolik bağlantılar izlenmez (bu yüzden bağlantı olan simgeler
@@ -60,6 +61,28 @@ ona `ank-paket` üzerinden bağlanır.
   (`apt-get update`), `dnf` bunu gerektiğinde kendisi yapar. Değişmiş ayar dosyalarında kullanıcınınki korunur.
 - İşi servisin bir alt süreci yapar, aynı anda tek iş çalışır. Sürerken gelen `kur` ve `kaldir` istekleri
   "Başka bir işlem sürüyor" hatası alır, `liste` çalışır. Ayrıntılı çıktı `/var/log/ankaros-apps.log`'dadır.
+
+### AppImage
+
+AppImage, uygulamayı ve kütüphanelerinin çoğunu taşıyan tek dosyadır: bir ELF programı ve arkasına eklenmiş bir
+squashfs. ankaros dosyayı hiç çalıştırmaz ve FUSE kullanmaz, içeriğini Debian katmanında açar (`system/apps/`):
+
+1. `appimage.cpp` ELF başlığını okur: tür (yalnızca 2), işlemci ve squashfs'in başladığı yer (`hsqs` imzasıyla
+   doğrulanır).
+2. AppImage'ların sistemde beklediği kütüphaneler (`appImageLibraries`, `main.cpp`) eksikse `apt-get` ile kurulur.
+   Yalnızca ilk AppImage'da, yaklaşık 70 MB indirme.
+3. `unsquashfs` içeriği `nobody` kullanıcısıyla, ayrı bir süreç ad alanında açar: açıcıdaki bir hata root yetkisi
+   vermez. Aşama durdurulabilir, diskte 512 MB'tan az yer kalırsa kurulum durur. Sonra dosyalar
+   root'un olur, setuid bitleri silinir. Yer: katmanda `/opt/ankaros/<ad>.appimage/icerik`.
+4. Uygulama `AppRun` ile, `APPDIR` verilerek başlatılır. `.desktop`'taki `--no-sandbox` atılır.
+
+Katmanda systemd'nin programları var ama systemd çalışmıyor. Bazı AppImage'lar (ör. KeePassXC) kendilerini
+`systemd-run` ile başlatmak ister, bu yüzden katmana komutu doğrudan çalıştıran bir karşılığı yazılır
+(`/usr/local/bin/systemd-run`).
+
+Paket adı dosya adından çıkar (`Obsidian-1.15.1-arm64.AppImage` -> `obsidian.appimage`). Aynı adla yeniden
+kurmak eski sürümün yerine geçer. Kaldırmak klasörü siler, kütüphaneler katmanda kalır. AppImage'lar kendilerini
+güncelleyemez (dosyaları root'undur), yeni sürüm yeniden kurulur.
 
 ### Soket komutları
 
@@ -114,6 +137,8 @@ henüz belli değilse adım ve toplam 0).
 |---|---|
 | VS Code 1.151.1 (arm64 `.deb`, 2026-12-22, QEMU) | `ank kur` ile kuruluyor, başlat panelinde simgesiyle görünüyor, açılıyor. Türkçe harfler yazılıyor. Hem Wayland hem XWayland ile çalışıyor. |
 | VS Code 1.151.1 (arm64 `.rpm`, 2026-12-22, QEMU) | Fedora katmanına `ank kur` ve Paket Merkezi ile kuruluyor, açılıyor. |
+| KeePassXC 2.8.0 (arm64 AppImage, Qt, 2026-12-22, QEMU) | Kuruluyor, açılıyor. Kendi `.desktop` dosyasını `~/.local/share/applications`'a yazıyor, ankaros onu kullanmıyor. |
+| Obsidian 1.15.1 (arm64 AppImage, Electron, 2026-12-22, QEMU) | Paket Merkezi'nden kuruluyor, açılıyor. |
 | foot (Debian 1.21, Fedora 1.28, 2026-12-22, QEMU) | İki katmana birlikte kuruluyor, ayrı ayrı kaldırılıyor. |
 
 Oturum `XDG_SESSION_TYPE=wayland` verdiği için Electron uygulamaları Wayland'i seçer. XWayland istenirse
@@ -126,6 +151,9 @@ UTM'de (gerçek GPU) VS Code henüz denenmedi. VS Code sistem D-Bus'ını (`/run
 
 ## Bilinen eksikler
 
+- QEMU'da otomatik denemede Paket Merkezi'nin şifre alanına yazılan harfler bazen eksik, bazen fazla çıkıyor
+  ("Şifre yanlış"). Nedeni bulunmadı. Şüpheli: yazılımla çizimin (softpipe) takılması ve tuş tekrarı. Gerçek
+  klavyeyle denenmedi.
 - **Compositor'ın eksik protokolleri (Faz 4 B):** `foot` penceresini açıyor ama compositor seçili metni orta
   tuşla yapıştırma, `xdg-activation`, kesirli ölçek, imleç şekli ve `text-input` sunmuyor. `linux-dmabuf`
   (sürüm 3, Qt'nin eklentisi) ve `wl_drm` açık: Qt uygulaması ankaros'un sanal GPU'sunda GPU belleğiyle çiziyor.

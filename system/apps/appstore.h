@@ -2,6 +2,7 @@
 
 // Kurulan paketlerin kaydı ve .desktop dosyalarının okunması (docs/katmanlar.md). Dosya ve süreç
 // işlemleri içermez, birim testleri Mac'te de çalışır.
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -17,6 +18,11 @@ enum class PackageKind
     Exe,
     Unknown
 };
+
+// Paketten gelen metni kayda, uygulama listesine ve terminale yazılabilir yapar: kontrol
+// karakterleri boşluk, geçersiz UTF-8 "?" olur (tek bir bozuk ad bütün listeyi okunamaz yapardı),
+// uzunu kesilir.
+std::string cleanText(std::string_view text, size_t limit = 256);
 
 // Paket türü dosyanın adından anlaşılır
 PackageKind packageKind(std::string_view fileName);
@@ -38,6 +44,7 @@ inline constexpr LayerInfo layers[] = {
 };
 // Bulunamazsa nullptr
 const LayerInfo *layerNamed(std::string_view name);
+// Paketin kurulduğu katman. AppImage Debian katmanında açılır.
 const LayerInfo *layerFor(PackageKind kind);
 
 // Bir .desktop dosyasının [Desktop Entry] bölümü
@@ -46,7 +53,8 @@ struct DesktopEntry
     std::string name;
     std::string exec;
     std::string wmClass;
-    std::string icon; // Icon=: simge adı ya da mutlak yol
+    std::string icon;    // Icon=: simge adı ya da mutlak yol
+    std::string version; // X-AppImage-Version
     bool application = false;
     bool terminal = false;
     bool hidden = false; // NoDisplay ya da Hidden

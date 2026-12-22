@@ -29,6 +29,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             audio.cpp
             debpackage.h
             debpackage.cpp
+            appimagefile.h
+            appimagefile.cpp
             packages.h
             packages.cpp
             rpmpackage.h

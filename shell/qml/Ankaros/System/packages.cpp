@@ -1,5 +1,6 @@
 #include "packages.h"
 
+#include "appimagefile.h"
 #include "debpackage.h"
 #include "rpmpackage.h"
 #include "socketrequest.h"
@@ -96,6 +97,11 @@ bool isRpm(const QString &path)
     return path.endsWith(QLatin1String(".rpm"), Qt::CaseInsensitive);
 }
 
+bool isAppImage(const QString &path)
+{
+    return path.endsWith(QLatin1String(".appimage"), Qt::CaseInsensitive);
+}
+
 // Onay penceresinin bilgileri. any: her işlemcide çalışan paketlerin mimari adı.
 QVariantMap packageInfo(const QString &path, const QString &layer, const QString &package,
                         const QString &version, const QString &maintainer, qint64 size,
@@ -138,6 +144,24 @@ QVariantMap rpmInfo(const QString &path)
     return packageInfo(path, QStringLiteral("fedora"), info.name, version, info.vendor,
                        info.size / 1024, info.architecture, QStringLiteral("noarch"),
                        rpmArchitecture());
+}
+
+// AppImage'ın adı ve sürümü sıkıştırılmış bölümündedir, onay penceresinde dosya adından gösterilir
+QVariantMap appImageInfo(const QString &path)
+{
+    AppImageFile::Info info;
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly))
+        info = AppImageFile::read(file);
+    const AppImageFile::Title title = AppImageFile::parseFileName(QFileInfo(path).fileName());
+    QVariantMap result =
+        packageInfo(path, QStringLiteral("debian"), title.name, title.version, QString(),
+                    file.size() / 1024, info.architecture, QString(), rpmArchitecture());
+    if (info.type == 0)
+        result[QStringLiteral("error")] = QObject::tr("Geçerli bir AppImage değil");
+    else if (info.type == 1)
+        result[QStringLiteral("error")] = QObject::tr("Eski AppImage biçimi desteklenmiyor");
+    return result;
 }
 
 } // namespace
@@ -279,7 +303,8 @@ QVariantList Packages::files() const
 {
     const QDir home = QDir::home();
     QFileInfoList found;
-    const QStringList filter = {QStringLiteral("*.deb"), QStringLiteral("*.rpm")};
+    const QStringList filter = {QStringLiteral("*.deb"), QStringLiteral("*.rpm"),
+                                QStringLiteral("*.AppImage")};
     found += home.entryInfoList(filter, QDir::Files | QDir::Readable);
     for (const QString &folder : home.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
         found += QDir(home.filePath(folder)).entryInfoList(filter, QDir::Files | QDir::Readable);
@@ -299,6 +324,8 @@ QVariantList Packages::files() const
 
 QVariantMap Packages::info(const QString &path) const
 {
+    if (isAppImage(path))
+        return appImageInfo(path);
     return isRpm(path) ? rpmInfo(path) : debInfo(path);
 }
 

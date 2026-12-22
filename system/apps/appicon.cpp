@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cerrno>
 #include <cstdint>
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -22,6 +23,9 @@ class Fd
 public:
     explicit Fd(int fd)
         : m_fd(fd)
+    {}
+    Fd(Fd &&other) noexcept
+        : m_fd(std::exchange(other.m_fd, -1))
     {}
     ~Fd()
     {
@@ -157,39 +161,76 @@ bool endsWith(std::string_view text, std::string_view suffix)
     return text.size() >= suffix.size() && text.substr(text.size() - suffix.size()) == suffix;
 }
 
-} // namespace
-
-std::optional<std::string> readRootFile(const std::string &root, std::string_view path,
-                                        size_t maxSize)
+// Yolun bileşenleri. Kontrol karakteri, "." ya da ".." varsa boş döner.
+std::optional<std::vector<std::string>> safeParts(std::string_view path)
 {
     if (hasControlChar(path))
         return std::nullopt;
     std::vector<std::string> parts;
     for (size_t start = 0; start < path.size();) {
-        size_t end = path.find('/', start);
-        if (end == std::string_view::npos)
-            end = path.size();
+        const size_t end = std::min(path.find('/', start), path.size());
         if (end > start)
             parts.emplace_back(path.substr(start, end - start));
         start = end + 1;
     }
-    if (parts.empty() || std::any_of(parts.begin(), parts.end(), [](const std::string &part) {
-            return part == "." || part == "..";
-        }))
+    if (std::any_of(parts.begin(), parts.end(),
+                    [](const std::string &part) { return part == "." || part == ".."; }))
         return std::nullopt;
+    return parts;
+}
+
+// Klasörü bileşen bileşen açar, sembolik bağlantı izlemez
+Fd openDirectory(const std::string &root, const std::vector<std::string> &parts)
+{
     Fd dir(open(root.c_str(), O_RDONLY | O_DIRECTORY | O_NOCTTY | O_CLOEXEC));
-    for (size_t i = 0; i + 1 < parts.size() && dir.get() >= 0; ++i) {
+    for (size_t i = 0; i < parts.size() && dir.get() >= 0; ++i) {
         dir = Fd(openat(dir.get(), parts[i].c_str(),
                         O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NOCTTY | O_CLOEXEC));
     }
+    return dir;
+}
+
+} // namespace
+
+std::optional<std::string> readRootFile(const std::string &root, std::string_view path,
+                                        size_t maxSize)
+{
+    const auto parts = safeParts(path);
+    if (!parts || parts->empty())
+        return std::nullopt;
+    const Fd dir = openDirectory(root, {parts->begin(), parts->end() - 1});
     if (dir.get() < 0)
         return std::nullopt;
     // O_NONBLOCK: boru ya da aygıt dosyası açılırken takılmasın, zaten S_ISREG ile elenir
-    const Fd file(openat(dir.get(), parts.back().c_str(),
+    const Fd file(openat(dir.get(), parts->back().c_str(),
                          O_RDONLY | O_NOFOLLOW | O_NOCTTY | O_CLOEXEC | O_NONBLOCK));
     if (file.get() < 0)
         return std::nullopt;
     return readRegular(file.get(), maxSize);
+}
+
+std::vector<std::string> listRootFiles(const std::string &root, std::string_view path,
+                                       std::string_view extension)
+{
+    // Düşmanca bir paketin milyonlarca dosyası olabilir
+    constexpr size_t maxFiles = 256;
+    std::vector<std::string> names;
+    const auto parts = safeParts(path);
+    if (!parts)
+        return names;
+    const Fd directory = openDirectory(root, *parts);
+    // fdopendir tanımlayıcıyı sahiplenir
+    DIR *stream = directory.get() >= 0 ? fdopendir(dup(directory.get())) : nullptr;
+    if (!stream)
+        return names;
+    while (const dirent *entry = readdir(stream)) {
+        const std::string_view name = entry->d_name;
+        if (names.size() < maxFiles && name.size() > extension.size() && name.ends_with(extension))
+            names.emplace_back(name);
+    }
+    closedir(stream);
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 std::optional<IconFile> readIcon(const std::string &root, std::string_view icon)
@@ -209,11 +250,18 @@ std::optional<IconFile> readIcon(const std::string &root, std::string_view icon)
     if (icon.size() > 200 || icon.front() == '.' || icon.find('/') != std::string_view::npos)
         return std::nullopt;
     const std::string name(icon);
-    std::vector<std::pair<std::string, const char *>> candidates = {
-        {"usr/share/icons/hicolor/scalable/apps/" + name + ".svg", "svg"}};
+    // Büyük PNG varsa SVG'den önce: Qt'nin SVG desteği sınırlıdır, bazılarını hiç açamaz
+    // (KeePassXC'ninki). 128 piksel en büyük kullanımımıza (64, Retina'da 128) yeter.
+    std::vector<std::pair<std::string, const char *>> candidates;
+    const std::string theme = "usr/share/icons/hicolor/";
+    bool scalable = false;
     for (const int size : pngSizes) {
+        if (size < 128 && !scalable) {
+            candidates.emplace_back(theme + "scalable/apps/" + name + ".svg", "svg");
+            scalable = true;
+        }
         const std::string dir = std::to_string(size) + "x" + std::to_string(size);
-        candidates.emplace_back("usr/share/icons/hicolor/" + dir + "/apps/" + name + ".png", "png");
+        candidates.emplace_back(theme + dir + "/apps/" + name + ".png", "png");
     }
     candidates.emplace_back("usr/share/pixmaps/" + name + ".svg", "svg");
     candidates.emplace_back("usr/share/pixmaps/" + name + ".png", "png");

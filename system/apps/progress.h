@@ -17,6 +17,9 @@ std::optional<int> aptPercent(std::string_view line);
 // dnf'nin satırları: "[ 63/104] ilbc-0:3.0.4 100% | ..." -> 60
 std::optional<int> dnfPercent(std::string_view line);
 
+// unsquashfs -percentage: satırda yalnızca sayı
+std::optional<int> plainPercent(std::string_view line);
+
 // Paket dosyasının kısa adı: "/ev/code_1.2_arm64.deb" ve "code-1.2-3.aarch64.rpm" -> "code"
 std::string shortPackageName(std::string_view path);
 

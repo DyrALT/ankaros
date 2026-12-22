@@ -1,4 +1,4 @@
-// Kurulacak dosyanın seçimi: ev klasöründeki .deb ve .rpm dosyaları.
+// Kurulacak dosyanın seçimi: ev klasöründeki .deb, .rpm ve AppImage dosyaları.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -30,12 +30,12 @@ ModalDialog {
     }
 
     title: qsTr("Paket seç")
-    info: qsTr("Ev klasöründeki ve içindeki klasörlerdeki .deb ve .rpm dosyaları.")
+    info: qsTr("Ev klasöründeki ve içindeki klasörlerdeki .deb, .rpm ve AppImage dosyaları.")
     Keys.onReturnPressed: root.accept()
 
     Label {
         visible: root.files.length === 0
-        text: qsTr(".deb ya da .rpm dosyası bulunamadı")
+        text: qsTr(".deb, .rpm ya da AppImage dosyası bulunamadı")
         color: Theme.color.textSecondary
     }
 

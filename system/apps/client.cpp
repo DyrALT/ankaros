@@ -46,7 +46,7 @@ std::string readPassword()
 
 int usage()
 {
-    fputs("Kullanım: ank kur DOSYA.deb|DOSYA.rpm | ank kaldir PAKET | ank liste\n", stderr);
+    fputs("Kullanım: ank kur DOSYA | ank kaldir PAKET | ank liste\n", stderr);
     return 2;
 }
 

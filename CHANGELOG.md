@@ -7,6 +7,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Eklendi
 
+- AppImage dosyaları: `ank kur` ve Paket Merkezi bunları Debian katmanında açıyor, uygulama simgesiyle başlat
+  panelinde görünüyor. Dosya çalıştırılmadan, yetkisiz bir kullanıcıyla açılıyor
+  ([docs/katmanlar.md](docs/katmanlar.md)).
 - `.rpm` paketleri: `ank kur` ve Paket Merkezi bunları Fedora 45 katmanına kuruyor, katman ilk pakette
   indiriliyor. Aynı paket iki katmanda da kurulu olabiliyor ([docs/katmanlar.md](docs/katmanlar.md)).
 - Paket Merkezi: `.deb` dosyaları pencereden kuruluyor (dosya seçimi, paket bilgisi, şifre, aşama ve yüzde,
@@ -44,6 +47,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- Adında ya da kimliğinde bozuk karakter olan tek bir paket, kurulu bütün uygulamaları başlat panelinden
+  silebiliyordu. Paketten gelen metinler artık temizleniyor.
 - Veri diski `nosuid,nodev` bağlanıyor: katmanlardaki setuid dosyalar ankaros'ta root yetkisi kazandıramıyor
   ([karar 0017](docs/kararlar/0017-veri-diski.md)).
 - VS Code ve diğer Electron uygulamaları katmanda açılıyor. `ankaros-katman` katmana `chroot` yerine

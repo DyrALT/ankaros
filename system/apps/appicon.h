@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ankaros {
 
@@ -27,8 +28,13 @@ struct IconFile
 std::optional<std::string> readRootFile(const std::string &root, std::string_view path,
                                         size_t maxSize);
 
+// Klasördeki verilen uzantılı dosyaların adları, sıralı. Yol readRootFile'daki gibi güvenle açılır.
+std::vector<std::string> listRootFiles(const std::string &root, std::string_view path,
+                                       std::string_view extension);
+
 // Icon= değerine göre simgeyi katman kökünden (root) okur. Değer mutlak yolsa katman köküne göre o
-// dosya, değilse hicolor temasından (önce scalable svg, sonra en büyük png) ve pixmaps'ten ilk
+// dosya, değilse hicolor temasından (128 piksel ve üstü en büyük png, scalable svg,
+// küçük png) ve pixmaps'ten ilk
 // bulunan. Bulunamazsa ya da güvenli değilse boş döner.
 std::optional<IconFile> readIcon(const std::string &root, std::string_view icon);
 

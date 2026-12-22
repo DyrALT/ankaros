@@ -30,15 +30,6 @@ std::vector<std::string_view> splitOn(std::string_view text, char separator)
     }
 }
 
-// Kayıt dosyası satırlara ve sekmelere bölündüğü için alanlarda bunlar bulunamaz
-std::string singleLine(std::string_view text)
-{
-    std::string line(text);
-    std::replace_if(
-        line.begin(), line.end(), [](char c) { return c == '\t' || c == '\n' || c == '\r'; }, ' ');
-    return line;
-}
-
 std::string jsonString(std::string_view text)
 {
     std::string out = "\"";
@@ -58,6 +49,51 @@ std::string jsonString(std::string_view text)
 }
 
 } // namespace
+
+std::string cleanText(std::string_view text, size_t limit)
+{
+    std::string out;
+    for (size_t i = 0; i < text.size();) {
+        const unsigned char lead = static_cast<unsigned char>(text[i]);
+        // UTF-8 dizisinin uzunluğu ve ilk devam baytının sınırları (aşırı uzun yazım, vekil
+        // çiftler ve U+10FFFF'ten büyük değerler geçersizdir)
+        size_t length = 1;
+        unsigned char low = 0x80;
+        unsigned char high = 0xbf;
+        if (lead >= 0xc2 && lead <= 0xdf) {
+            length = 2;
+        } else if (lead >= 0xe0 && lead <= 0xef) {
+            length = 3;
+            low = lead == 0xe0 ? 0xa0 : 0x80;
+            high = lead == 0xed ? 0x9f : 0xbf;
+        } else if (lead >= 0xf0 && lead <= 0xf4) {
+            length = 4;
+            low = lead == 0xf0 ? 0x90 : 0x80;
+            high = lead == 0xf4 ? 0x8f : 0xbf;
+        }
+        bool valid = (lead < 0x80 || length > 1) && i + length <= text.size();
+        for (size_t k = 1; valid && k < length; ++k) {
+            const unsigned char next = static_cast<unsigned char>(text[i + k]);
+            valid = next >= (k == 1 ? low : 0x80) && next <= (k == 1 ? high : 0xbf);
+        }
+        if (!valid)
+            length = 1;
+        if (out.size() + length > limit)
+            break;
+        // C1 kontrol karakterleri de (U+0080-U+009F) terminalde komut sayılabilir
+        const bool control =
+            lead < 0x20 || lead == 0x7f ||
+            (valid && lead == 0xc2 && static_cast<unsigned char>(text[i + 1]) < 0xa0);
+        if (control)
+            out += ' ';
+        else if (!valid)
+            out += '?';
+        else
+            out += text.substr(i, length);
+        i += length;
+    }
+    return out;
+}
 
 PackageKind packageKind(std::string_view fileName)
 {
@@ -93,6 +129,8 @@ const LayerInfo *layerNamed(std::string_view name)
 
 const LayerInfo *layerFor(PackageKind kind)
 {
+    if (kind == PackageKind::AppImage)
+        kind = PackageKind::Deb;
     const auto it = std::find_if(std::begin(layers), std::end(layers),
                                  [&](const LayerInfo &layer) { return layer.kind == kind; });
     return it == std::end(layers) ? nullptr : it;
@@ -141,6 +179,8 @@ DesktopEntry parseDesktopEntry(std::string_view text)
             entry.exec = value;
         else if (key == "Icon")
             entry.icon = value;
+        else if (key == "X-AppImage-Version")
+            entry.version = value;
         else if (key == "StartupWMClass")
             entry.wmClass = value;
         else if (key == "Type")
@@ -184,12 +224,12 @@ InstalledApp makeInstalledApp(const std::string &package, const std::string &lay
     const std::string exec = cleanExec(entry.exec);
     if (!entry.application || entry.terminal || entry.hidden || entry.name.empty() || exec.empty())
         return app;
-    app.name = singleLine(entry.name);
-    app.command = singleLine("ankaros-katman " + layer + " -- " + exec);
+    app.name = cleanText(entry.name);
+    app.command = cleanText("ankaros-katman " + layer + " -- " + exec, 4096);
     // Pencerenin Wayland app_id'si genellikle .desktop dosyasının adıdır ya da StartupWMClass
-    app.appIds.push_back(singleLine(desktopId));
+    app.appIds.push_back(cleanText(desktopId));
     if (!entry.wmClass.empty() && entry.wmClass != desktopId)
-        app.appIds.push_back(singleLine(entry.wmClass));
+        app.appIds.push_back(cleanText(entry.wmClass));
     return app;
 }
 
@@ -235,7 +275,7 @@ std::string formatInstalled(const std::vector<InstalledApp> &apps)
         for (const std::string &id : app.appIds)
             ids += (ids.empty() ? "" : " ") + id;
         text += app.package + '\t' + app.layer + '\t' + app.name + '\t' + app.command + '\t' + ids +
-                '\t' + singleLine(app.icon) + '\n';
+                '\t' + cleanText(app.icon) + '\n';
     }
     return text;
 }
