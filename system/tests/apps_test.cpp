@@ -3,6 +3,7 @@
 #include "appstore.h"
 #include "check.h"
 #include "progress.h"
+#include "windowsapp.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -330,7 +331,9 @@ void knowsLayers()
     CHECK_EQ(std::string(layerFor(PackageKind::Deb)->name), "debian");
     CHECK_EQ(std::string(layerFor(PackageKind::Rpm)->name), "fedora");
     CHECK_EQ(std::string(layerFor(PackageKind::AppImage)->name), "debian");
-    CHECK(!layerFor(PackageKind::Exe));
+    CHECK_EQ(std::string(layerFor(PackageKind::Exe)->name), "windows");
+    CHECK(usesApt(*layerNamed("windows")));
+    CHECK(!usesApt(*layerNamed("fedora")));
     CHECK(layerNamed("fedora")->kind == PackageKind::Rpm);
     CHECK(!layerNamed("arch"));
     CHECK(!layerNamed(""));
@@ -473,8 +476,46 @@ void readsProgress()
     CHECK_EQ(shortPackageName("/home/a/_x.deb"), std::string("paket"));
 }
 
+static void readsWindowsShortcuts()
+{
+    using Arguments = std::vector<std::string>;
+    // Wine'ın yazdığı biçim (winemenubuilder)
+    const std::string exec = "env WINEPREFIX=\"/run/ankaros/windows/1000/onek\" wine "
+                             "C:\\\\\\\\Start\\\\ Menu\\\\\\\\7-Zip.lnk %f";
+    CHECK(desktopArguments(exec) == (Arguments{"env", "WINEPREFIX=/run/ankaros/windows/1000/onek",
+                                               "wine", "C:\\Start Menu\\7-Zip.lnk"}));
+    CHECK(desktopArguments("a \"b c\" 100%% %U d") == (Arguments{"a", "b c", "100%", "d"}));
+    CHECK(desktopArguments("a \"b").empty());
+    CHECK(desktopArguments("").empty());
+
+    CHECK(validShortcutId("wine/Programs/7-Zip/7-Zip File Manager"));
+    CHECK(!validShortcutId("../x"));
+    CHECK(!validShortcutId("wine/../../x"));
+    CHECK(!validShortcutId("/etc/x"));
+    CHECK(!validShortcutId("a\"b"));
+    CHECK(!validShortcutId("wine//x"));
+
+    DesktopEntry entry;
+    entry.application = true;
+    entry.name = "7-Zip File Manager";
+    entry.exec = exec;
+    entry.wmClass = "7zfm.exe";
+    const InstalledApp app = makeWindowsApp("wine/Programs/7-Zip/7-Zip File Manager", entry);
+    CHECK_EQ(app.name, entry.name);
+    CHECK_EQ(app.command, std::string("ankaros-windows --kisayol "
+                                      "\"wine/Programs/7-Zip/7-Zip File Manager\""));
+    CHECK(app.appIds == Arguments{"7zfm.exe"});
+    entry.name = "Uninstall 7-Zip";
+    CHECK(makeWindowsApp("wine/Programs/x", entry).name.empty());
+
+    CHECK(isWindowsFile("Kurulum.EXE"));
+    CHECK(isWindowsFile("a.msi"));
+    CHECK(!isWindowsFile("a.deb"));
+}
+
 int main()
 {
+    readsWindowsShortcuts();
     cleansText();
     knowsLayers();
     readsAppImages();

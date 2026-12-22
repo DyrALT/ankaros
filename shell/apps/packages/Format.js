@@ -31,13 +31,14 @@ function step(job) {
 }
 
 // Katmanın kurulunca kapladığı yer (MB), onay penceresinde gösterilir
-const layerSizes = { debian: 450, fedora: 750 };
+const layerSizes = { debian: 450, fedora: 750, windows: 3100 };
 
 function layerSize(id) {
-    return layerSizes[id] ? layerSizes[id] + " MB" : "";
+    return size((layerSizes[id] ?? 0) * 1024);
 }
 
 // Katmanın kurduğu dosya türü
 function layerFiles(id) {
-    return id === "fedora" ? ".rpm paketleri" : ".deb ve AppImage";
+    const files = { fedora: ".rpm paketleri", windows: ".exe ve .msi" };
+    return files[id] ?? ".deb ve AppImage";
 }

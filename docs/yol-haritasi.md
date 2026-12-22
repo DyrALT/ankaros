@@ -83,8 +83,8 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 ## Faz 6: x86_64 ve Windows uygulamaları (`v0.7.0`), sıradaki
 
 - [x] x86_64 için imaj (Buildroot), CI'da iki mimari ([karar 0018](kararlar/0018-x86-64-imaji.md))
-- [ ] Windows katmanı: Wine ile `.exe` çalıştırma
-- [ ] İsteğe bağlı: Windows'u sanal makinede çalıştırma
+- [x] Windows katmanı: Wine ile `.exe` çalıştırma ([windows.md](windows.md), [karar 0021](kararlar/0021-windows-katmani.md))
+- Windows'u sanal makinede çalıştırma: yapılmayacak ([karar 0021](kararlar/0021-windows-katmani.md))
 
 ## Faz 7: Dağıtım (`v0.8.0`)
 

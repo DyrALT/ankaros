@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <string>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -98,6 +99,15 @@ void showProgress()
     }
 }
 
+int openWindowsFile(const std::string &path)
+{
+    puts("Program açılıyor. Başlat menüsüne eklediği uygulamalar başlat panelinde görünür.");
+    fflush(stdout);
+    execlp("ankaros-windows", "ankaros-windows", path.c_str(), nullptr);
+    perror("ank: ankaros-windows");
+    return 1;
+}
+
 int usage()
 {
     fputs("Kullanım: ank kur DOSYA | ank kaldir PAKET | ank liste\n", stderr);
@@ -112,6 +122,7 @@ int main(int argc, char *argv[])
         return usage();
     const std::string name = argv[1];
     std::vector<std::string> command = {name};
+    std::string windowsFile;
     if (name == "kur" || name == "kaldir") {
         if (argc != 3)
             return usage();
@@ -127,6 +138,21 @@ int main(int argc, char *argv[])
         if (target.find_first_of("\t\n") != std::string::npos) {
             fputs("ank: dosya adında sekme ya da satır sonu olamaz\n", stderr);
             return 1;
+        }
+        // Windows programı: servis yalnızca katmanı kurar, program kullanıcının yetkisiyle açılır
+        const std::string extension = target.size() > 4 ? target.substr(target.size() - 4) : "";
+        if (name == "kur" && (strcasecmp(extension.c_str(), ".exe") == 0 ||
+                              strcasecmp(extension.c_str(), ".msi") == 0)) {
+            if (getuid() == 0) {
+                fputs("ank: Windows programları root olarak kurulmaz\n", stderr);
+                return 1;
+            }
+            windowsFile = target;
+            if (access("/var/lib/ankaros/katmanlar/windows/surum", F_OK) == 0)
+                return openWindowsFile(windowsFile);
+            command[0] = "katman-kur";
+            target = "windows";
+            puts("Windows katmanı kurulacak (yaklaşık 3 GB yer kaplar).");
         }
         command.push_back(target);
         if (getuid() != 0) {
@@ -161,6 +187,8 @@ int main(int argc, char *argv[])
         fprintf(stderr, "ank: %s\n", error.c_str());
         return 1;
     }
+    if (!windowsFile.empty())
+        return openWindowsFile(windowsFile);
     for (const std::string &line : lines) {
         // paket, uygulama adı (boş olabilir) ve listede katman
         std::string fields[3];

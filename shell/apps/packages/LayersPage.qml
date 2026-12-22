@@ -42,6 +42,9 @@ Item {
                 id: row
 
                 required property var modelData
+                // Windows programları servisin değil kullanıcının listesindedir
+                readonly property int count: modelData.id === "windows" ? AppCatalog.windowsApps.length
+                                                                        : modelData.count
                 readonly property bool active: String(root.job.kind ?? "").startsWith("katman-")
                                                && root.job.name === modelData.id
                 readonly property bool failed: String(Packages.failure.kind ?? "").startsWith("katman-")
@@ -52,7 +55,7 @@ Item {
                 subtitle: active ? root.job.stage
                     : failed ? Format.shortError(Packages.failure.message)
                     : modelData.installed
-                        ? Format.join([qsTr("%1 uygulama").arg(modelData.count), Format.size(modelData.size)])
+                        ? Format.join([qsTr("%1 uygulama").arg(count), Format.size(modelData.size)])
                         : qsTr("%1 için").arg(Format.layerFiles(modelData.id))
                 progress: active ? root.job.percent : -2
                 progressLabel: active ? Format.join([root.job.percent >= 0 ? "%" + root.job.percent : "",
@@ -61,7 +64,7 @@ Item {
                     width: 48
                     height: 48
                     radius: 12
-                    color: row.modelData.id === "fedora" ? "#3c5a99" : "#b3204a"
+                    color: ({ fedora: "#3c5a99", windows: "#2a7ab8" })[row.modelData.id] ?? "#b3204a"
 
                     Label {
                         anchors.centerIn: parent

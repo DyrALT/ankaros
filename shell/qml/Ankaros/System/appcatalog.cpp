@@ -8,6 +8,8 @@
 #include <QLoggingCategory>
 #include <QUrl>
 
+#include <unistd.h>
+
 Q_LOGGING_CATEGORY(lcCatalog, "ankaros.catalog")
 
 AppCatalog::AppCatalog(QObject *parent)
@@ -19,6 +21,9 @@ AppCatalog::AppCatalog(QObject *parent)
     m_systemPath = QFile::exists(path) ? path : QStringLiteral(":/qt/qml/Ankaros/System/apps.json");
     m_userPath = qEnvironmentVariable("ANKAROS_USER_APPS",
                                       QStringLiteral("/var/lib/ankaros/uygulamalar.json"));
+    m_windowsPath = qEnvironmentVariable(
+        "ANKAROS_WINDOWS_APPS",
+        QStringLiteral("/var/lib/ankaros/windows/%1/uygulamalar.json").arg(getuid()));
     reload();
     // Servis dosyayı yeni bir dosyayla değiştirir (rename), bu yüzden klasör de izlenir
     const QString directory = QFileInfo(m_userPath).absolutePath();
@@ -40,14 +45,36 @@ void AppCatalog::reload()
     m_commands.clear();
     m_icons.clear();
     m_namesByAppId.clear();
+    m_windowsApps.clear();
     load(m_systemPath);
     if (QFile::exists(m_userPath)) {
         load(m_userPath);
         m_watcher.addPath(m_userPath);
     }
+    loadWindowsApps();
     if (m_names != names || m_pinned != pinned || m_commands != commands ||
         m_namesByAppId != namesByAppId || m_icons != icons)
         emit changed();
+}
+
+void AppCatalog::loadWindowsApps()
+{
+    // Klasörler ilk Windows programında oluşur, oluşana kadar üstleri izlenir
+    const QFileInfo folder(QFileInfo(m_windowsPath).absolutePath());
+    for (const QString &path : {folder.absolutePath(), folder.absoluteFilePath(), m_windowsPath}) {
+        if (QFileInfo::exists(path))
+            m_watcher.addPath(path);
+    }
+    // Üst klasöre herkes yazabilir: başkasının açtığı bir klasördeki komutlar listeye girmesin
+    if (!QFile::exists(m_windowsPath) || folder.isSymLink() || folder.ownerId() != getuid())
+        return;
+    // Katman silinince programlar diskte kalır ama açılamaz
+    if (!qEnvironmentVariableIsSet("ANKAROS_WINDOWS_APPS") &&
+        !QFile::exists(QStringLiteral("/var/lib/ankaros/katmanlar/windows/surum")))
+        return;
+    const qsizetype first = m_names.size();
+    load(m_windowsPath);
+    m_windowsApps = m_names.mid(first);
 }
 
 bool AppCatalog::load(const QString &path)

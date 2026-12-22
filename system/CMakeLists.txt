@@ -45,7 +45,8 @@ add_library(ankaros-network-core STATIC network/netconfig.cpp)
 target_include_directories(ankaros-network-core PUBLIC network)
 target_link_libraries(ankaros-network-core PUBLIC ankaros-common)
 
-add_library(ankaros-apps-core STATIC apps/appstore.cpp apps/appicon.cpp apps/appimage.cpp apps/progress.cpp)
+add_library(ankaros-apps-core STATIC apps/appstore.cpp apps/appicon.cpp apps/appimage.cpp apps/progress.cpp
+    apps/windowsapp.cpp)
 target_include_directories(ankaros-apps-core PUBLIC apps)
 
 option(ANKAROS_SYSTEM_TESTS "Birim testlerini derle" ON)
@@ -86,6 +87,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(ank-paket apps/client.cpp)
     target_link_libraries(ank-paket PRIVATE ankaros-common)
 
+    add_executable(ankaros-windows windows/main.cpp)
+    target_link_libraries(ankaros-windows PRIVATE ankaros-apps-core ankaros-katman-core)
+
     add_executable(ankaros-x11 x11/main.cpp)
 
     add_executable(ankarosctl ctl/main.cpp)
@@ -94,6 +98,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(TARGETS ankaros-init ankaros-session ankaros-network ankaros-apps
         RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR})
     install(TARGETS ank-paket RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ankaros)
-    install(TARGETS ankarosctl ankaros-katman ankaros-x11 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS ankarosctl ankaros-katman ankaros-windows ankaros-x11
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(PROGRAMS scripts/ank DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()

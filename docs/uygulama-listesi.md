@@ -9,6 +9,10 @@ gömülü kopyası kullanılır.
 ([katmanlar.md](katmanlar.md)). `AppCatalog` bu dosyayı da okur ve izler, liste oturum açıkken güncellenir.
 Başka bir dosya `ANKAROS_USER_APPS` ortam değişkeniyle verilebilir.
 
+Kullanıcının Windows programları `/var/lib/ankaros/windows/<kullanıcı no>/uygulamalar.json`'dadır
+([windows.md](windows.md)). Klasör o kullanıcıya ait değilse ya da Windows katmanı kurulu değilse okunmaz.
+Denemek için `ANKAROS_WINDOWS_APPS`.
+
 ```json
 {
     "apps": [

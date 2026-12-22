@@ -1,6 +1,6 @@
 # Paket Merkezi
 
-`ankaros-packages` (`shell/apps/packages/`): `.deb`, `.rpm` ve AppImage dosyalarını kurar, kurulu uygulamaları ve uyumluluk
+`ankaros-packages` (`shell/apps/packages/`): `.deb`, `.rpm` ve AppImage dosyalarını kurar, Windows programlarını açar, kurulu uygulamaları ve uyumluluk
 katmanlarını yönetir. Tasarımı Figma'da "Faz 5 · Paket Merkezi" sayfasındadır.
 
 Uygulama kullanıcının yetkisiyle çalışır. Kurma, kaldırma ve katman işlerini root servisi `ankaros-apps` yapar
@@ -9,19 +9,25 @@ Uygulama kullanıcının yetkisiyle çalışır. Kurma, kaldırma ve katman işl
 ## Sayfalar
 
 - **Uygulamalar:** `ank kur` ya da Paket Merkezi ile kurulan paketler (sürüm, katman, boyut), süren kurulum ve
-  başarısız olan son iş. "Aç" yalnızca başlat panelinde uygulaması olan paketlerde görünür.
-- **Katmanlar:** servisin desteklediği katmanlar, Debian 13 ve Fedora 45. Kurulur, güncellenir
+  başarısız olan son iş. "Aç" yalnızca başlat panelinde uygulaması olan paketlerde görünür. Windows programları
+  kullanıcının kendi listesinden gelir, "Kaldır" onlarda Wine'ın kaldırma penceresini açar.
+- **Katmanlar:** servisin desteklediği katmanlar, Debian 13, Fedora 45 ve Windows. Kurulur, güncellenir
   (`apt-get upgrade`, `dnf upgrade`) ve silinir. Silmek içindeki uygulamaları da siler, onay penceresi bunu söyler.
 
 ## Dosyadan kurma
 
-1. "Paket seç" ev klasöründeki ve bir alt düzeydeki klasörlerdeki `.deb`, `.rpm` ve AppImage dosyalarını yeniden eskiye listeler.
+1. "Paket seç" ev klasöründeki ve bir alt düzeydeki klasörlerdeki `.deb`, `.rpm`, AppImage, `.exe`
+   ve `.msi` dosyalarını yeniden eskiye listeler.
 2. Onay penceresi paketin adını, yayıncısını, sürümünü ve boyutunu gösterir. Bilgiler `.deb`'in
    `control` bölümünden (`debpackage.cpp`) ya da `.rpm`'in başlığından (`rpmpackage.cpp`) okunur. AppImage'ın
    işlemcisi ELF başlığından, adı ve sürümü dosya adından gelir (`appimagefile.cpp`). Dosya güvenilmez olduğu için bunu root servisi değil, uygulama
    kullanıcının yetkisiyle yapar, boyutlar sınırlıdır. Başka bir işlemci için olan paket burada reddedilir.
 3. Şifre doğruysa pencere kapanır, listede aşama ve yüzde görünür. "Durdur" yalnızca indirme aşamalarında
    etkindir: paket kurulurken kesmek katmanı bozabilir.
+
+`.exe` ve `.msi` dosyaları paket değildir: seçilince kullanıcının yetkisiyle açılır, şifre sorulmaz. Windows
+katmanı kurulu değilse önce onun için şifre istenir, katman kurulunca dosya kendiliğinden açılır
+([windows.md](windows.md)).
 
 Pencere kapatılırsa iş sürer, yeniden açılınca ilerleme görünür. Hata mesajı ise yalnızca işi başlatan pencerede
 kalır, ayrıntı `/var/log/ankaros-apps.log`'dadır.
