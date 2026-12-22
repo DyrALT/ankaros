@@ -37,6 +37,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- Oturum kapatılınca ekran siyah kalmıyor, giriş ekranı geliyor. Oturumu başlatan betik compositor'dan önce
+  bitiyordu, giriş ekranı eski compositor ekranı bırakmadan açılıyordu.
 - Üst üste duran pencerelerde öndekinin başlık çubuğuna basmak arkadaki pencereyi öne getirmiyor, öndeki
   pencere taşınabiliyor.
 - Ekran kilitliyken masaüstü çökerse oturum yeniden açılmıyor, giriş ekranına dönülüyor. Kabuk kilitlendiğini
