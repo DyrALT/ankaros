@@ -13,8 +13,8 @@
 // (ör. Ayarlar uygulaması) değiştirince diğerleri (masaüstü, açık uygulamalar) hemen güncellenir.
 //
 // Giriş ekranı başka bir kullanıcıyla çalıştığı için kullanıcının dosyasını okuyamaz. Oturum
-// yöneticisi tema, duvar kağıdı ve klavye düzenini ona ANKAROS_DARK_MODE, ANKAROS_WALLPAPER ve
-// ANKAROS_KEYBOARD_LAYOUT ortam değişkenleriyle iletir.
+// yöneticisi tema, duvar kağıdı, vurgu rengi ve klavye düzenini ona ANKAROS_DARK_MODE,
+// ANKAROS_WALLPAPER, ANKAROS_ACCENT ve ANKAROS_KEYBOARD_LAYOUT ortam değişkenleriyle iletir.
 class Appearance : public QObject
 {
     Q_OBJECT
@@ -32,6 +32,11 @@ class Appearance : public QObject
     Q_PROPERTY(QString wallpaper READ wallpaper WRITE setWallpaper NOTIFY changed)
     // Duvar kağıdı kilit ve giriş ekranında da kullanılsın mı (değilse varsayılan Ankara Taşı)
     Q_PROPERTY(bool wallpaperOnLock READ wallpaperOnLock WRITE setWallpaperOnLock NOTIFY changed)
+    // Vurgu rengi (karar 0020): "wallpaper" duvar kağıdından türetilir, "custom" accentColor
+    // kullanılır. Okunurluk için düzeltmeyi Theme yapar, burada kullanıcının seçtiği renk durur.
+    Q_PROPERTY(QString accentMode READ accentMode WRITE setAccentMode NOTIFY changed)
+    // "#rrggbb", yalnızca accentMode "custom" iken anlamlı
+    Q_PROPERTY(QString accentColor READ accentColor WRITE setAccentColor NOTIFY changed)
     // Alt çubuğa sabitlenmiş uygulamalar, sırasıyla. Kullanıcı hiç seçmediyse (customPinnedApps
     // false) apps.json'daki varsayılan kullanılır, hepsini kaldırdıysa liste boştur.
     Q_PROPERTY(QStringList pinnedApps READ pinnedApps WRITE setPinnedApps NOTIFY changed)
@@ -59,6 +64,8 @@ public:
     QString windowButtonStyle() const { return m_windowButtonStyle; }
     QString wallpaper() const { return m_wallpaper; }
     bool wallpaperOnLock() const { return m_wallpaperOnLock; }
+    QString accentMode() const { return m_accentMode; }
+    QString accentColor() const { return m_accentColor; }
     QStringList pinnedApps() const { return m_pinnedApps; }
     bool customPinnedApps() const { return m_customPinnedApps; }
     QString clockFormat() const { return m_clockFormat; }
@@ -72,6 +79,8 @@ public:
     void setWindowButtonStyle(const QString &style);
     void setWallpaper(const QString &wallpaper);
     void setWallpaperOnLock(bool enabled);
+    void setAccentMode(const QString &mode);
+    void setAccentColor(const QString &color);
     void setPinnedApps(const QStringList &apps);
     void setClockFormat(const QString &format);
     void setShowDate(bool show);
@@ -96,6 +105,8 @@ private:
     QString m_windowButtonStyle = QStringLiteral("icons");
     QString m_wallpaper = QStringLiteral("ankara-tasi");
     bool m_wallpaperOnLock = true;
+    QString m_accentMode = QStringLiteral("wallpaper");
+    QString m_accentColor;
     // "zaman (ms)|uygulama" biçiminde, en yeniden eskiye
     QString m_keyboardLayout = QStringLiteral("tr");
     QStringList m_recentApps;

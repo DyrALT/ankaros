@@ -13,6 +13,8 @@
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
+#include <vector>
 
 #ifdef Q_OS_MACOS
 #include <libproc.h>
@@ -46,8 +48,17 @@ PtyProcess::~PtyProcess()
     }
 }
 
-bool PtyProcess::start(int rows, int columns)
+bool PtyProcess::start(int rows, int columns, const QStringList &environment)
 {
+    // Çocuk süreçte bellek ayırmamak için değişkenler fork'tan önce hazırlanır
+    std::vector<std::pair<QByteArray, QByteArray>> variables;
+    for (const QString &entry : environment) {
+        const qsizetype equals = entry.indexOf(u'=');
+        if (equals > 0)
+            variables.emplace_back(entry.left(equals).toLocal8Bit(),
+                                   entry.mid(equals + 1).toLocal8Bit());
+    }
+
     winsize size{};
     size.ws_row = static_cast<unsigned short>(rows);
     size.ws_col = static_cast<unsigned short>(columns);
@@ -68,6 +79,8 @@ bool PtyProcess::start(int rows, int columns)
         // Çocuk süreç: giriş kabuğu ("-sh"), profil dosyalarını okur
         setenv("TERM", "xterm-256color", 1);
         setenv("COLORTERM", "truecolor", 1);
+        for (const auto &[name, value] : variables)
+            setenv(name.constData(), value.constData(), 1);
         if (home && chdir(home) == 0)
             setenv("PWD", home, 1);
         const QByteArray name =

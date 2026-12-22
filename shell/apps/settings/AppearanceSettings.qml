@@ -101,6 +101,125 @@ SettingsPage {
     }
 
     ColumnLayout {
+        spacing: 10
+
+        SectionTitle {
+            text: qsTr("Vurgu rengi")
+        }
+
+        SettingLabel {
+            text: qsTr("Renk")
+            info: qsTr("Başlat düğmesinde, seçili öğelerde, odaklanan alanlarda ve Terminal isteminde kullanılan renk. \"Duvar kağıdından\" seçiliyse duvar kağıdı ya da tema değişince kendiliğinden uyar. Renk okunur kalsın diye gerekirse biraz açılır ya da koyulaştırılır.")
+        }
+
+        Row {
+            id: swatches
+
+            // Fare üstündeki rengin adı, yoksa seçili olanınki (satırın altında yazar)
+            property string hoveredLabel
+            property string selectedLabel
+
+            spacing: Theme.spacing.sm
+
+            Repeater {
+                // value boşsa duvar kağıdından
+                model: [{ value: "", label: qsTr("Duvar kağıdından") },
+                    { value: "#c0674e", label: qsTr("Ankara Taşı") },
+                    { value: "#c98a2b", label: qsTr("Kehribar") },
+                    { value: "#7f8a3c", label: qsTr("Zeytin") },
+                    { value: "#3f8a68", label: qsTr("Çam") },
+                    { value: "#2f7fae", label: qsTr("Deniz") },
+                    { value: "#5b62c4", label: qsTr("Çivit") },
+                    { value: "#9a52a0", label: qsTr("Mor") },
+                    { value: "#c4506f", label: qsTr("Gül") }]
+
+                Item {
+                    id: swatch
+
+                    required property var modelData
+
+                    readonly property bool fromWallpaper: modelData.value === ""
+                    readonly property bool selected: fromWallpaper
+                        ? Appearance.accentMode === "wallpaper"
+                        : Appearance.accentMode === "custom" && Appearance.accentColor === modelData.value
+                    // Rengin bu temada gerçekte görüneceği hali (Theme de aynı düzeltmeyi yapar)
+                    readonly property color shown: fromWallpaper
+                        ? Theme.color.wallpaperAccent
+                        : Accent.legible(modelData.value, Theme.color.surfaceWindow)
+
+                    width: 36
+                    height: 36
+
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.label
+                    Accessible.checked: selected
+
+                    // Seçili rengin çevresindeki halka
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: swatch.selected ? Theme.color.textPrimary
+                                                      : hover.hovered ? Theme.color.border : "transparent"
+                    }
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 26
+                        height: 26
+                        radius: 13
+                        color: swatch.shown
+
+                        Behavior on color {
+                            ColorAnimation { duration: Theme.motion.normal }
+                        }
+
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: swatch.fromWallpaper
+                            name: "image"
+                            size: 14
+                            color: Accent.textOn(swatch.shown)
+                        }
+                    }
+
+                    onSelectedChanged: if (selected) swatches.selectedLabel = modelData.label
+                    Component.onCompleted: if (selected) swatches.selectedLabel = modelData.label
+
+                    HoverHandler {
+                        id: hover
+
+                        onHoveredChanged: {
+                            if (hovered)
+                                swatches.hoveredLabel = swatch.modelData.label;
+                            else if (swatches.hoveredLabel === swatch.modelData.label)
+                                swatches.hoveredLabel = "";
+                        }
+                    }
+
+                    TapHandler {
+                        onTapped: {
+                            if (swatch.fromWallpaper) {
+                                Appearance.accentMode = "wallpaper";
+                            } else {
+                                Appearance.accentColor = swatch.modelData.value;
+                                Appearance.accentMode = "custom";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Label {
+            text: swatches.hoveredLabel || swatches.selectedLabel
+            color: Theme.color.textSecondary
+            font.pixelSize: Theme.font.small
+        }
+    }
+
+    ColumnLayout {
         spacing: 14
 
         SectionTitle {

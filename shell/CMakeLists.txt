@@ -52,6 +52,12 @@ if(ANKAROS_SHELL_TESTS)
     add_executable(wpctl_test qml/Ankaros/System/wpctl_test.cpp)
     target_include_directories(wpctl_test PRIVATE qml/Ankaros/System)
     add_test(NAME wpctl_test COMMAND wpctl_test)
+    # Vurgu renginin hesabı (karar 0020)
+    add_executable(accentcolor_test qml/Ankaros/UI/accentcolor_test.cpp
+        qml/Ankaros/UI/accentcolor.cpp)
+    target_include_directories(accentcolor_test PRIVATE qml/Ankaros/UI)
+    target_link_libraries(accentcolor_test PRIVATE Qt6::Gui)
+    add_test(NAME accentcolor_test COMMAND accentcolor_test)
 endif()
 
 # Uygulamalar (karar 0013)

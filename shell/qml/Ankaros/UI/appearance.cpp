@@ -3,13 +3,21 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 #include <utility>
 
 namespace {
 const QString group = QStringLiteral("appearance");
+
+// Vurgu rengi "#rrggbb" biçiminde mi (dosya ve ortam değişkeni güvenilmez)
+bool isColor(const QString &text)
+{
+    static const QRegularExpression pattern(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+    return pattern.match(text).hasMatch();
 }
+} // namespace
 
 QString Appearance::filePath()
 {
@@ -61,6 +69,8 @@ void Appearance::load()
     const QString style = text("windowButtonStyle", "icons");
     QString wallpaper = text("wallpaper", "ankara-tasi");
     const bool wallpaperOnLock = flag("wallpaperOnLock", true);
+    QString accentMode = text("accentMode", "wallpaper");
+    QString accentColor = text("accentColor", "").toLower();
     const QStringList pinnedApps = m_settings.value(QStringLiteral("pinnedApps")).toStringList();
     const bool customPinnedApps = m_settings.contains(QStringLiteral("pinnedApps"));
     const QString clockFormat = text("clockFormat", "24");
@@ -75,21 +85,32 @@ void Appearance::load()
         darkMode = qEnvironmentVariable("ANKAROS_DARK_MODE") == QLatin1String("true");
     if (qEnvironmentVariableIsSet("ANKAROS_WALLPAPER"))
         wallpaper = qEnvironmentVariable("ANKAROS_WALLPAPER");
+    // Yalnızca kullanıcı bir renk seçtiyse iletilir, yoksa duvar kağıdından türetilir
+    if (qEnvironmentVariableIsSet("ANKAROS_ACCENT")) {
+        accentMode = QStringLiteral("custom");
+        accentColor = qEnvironmentVariable("ANKAROS_ACCENT").toLower();
+    }
+    if (accentMode != QLatin1String("custom") || !isColor(accentColor)) {
+        accentMode = QStringLiteral("wallpaper");
+        accentColor.clear();
+    }
     if (qEnvironmentVariableIsSet("ANKAROS_KEYBOARD_LAYOUT"))
         keyboardLayout = qEnvironmentVariable("ANKAROS_KEYBOARD_LAYOUT");
 
     if (darkMode == m_darkMode && side == m_windowButtonSide && style == m_windowButtonStyle &&
         wallpaper == m_wallpaper && wallpaperOnLock == m_wallpaperOnLock &&
-        pinnedApps == m_pinnedApps && customPinnedApps == m_customPinnedApps &&
-        clockFormat == m_clockFormat && showDate == m_showDate &&
-        keyboardLayout == m_keyboardLayout && recentApps == m_recentApps &&
-        settingsRequest == m_settingsRequest)
+        accentMode == m_accentMode && accentColor == m_accentColor && pinnedApps == m_pinnedApps &&
+        customPinnedApps == m_customPinnedApps && clockFormat == m_clockFormat &&
+        showDate == m_showDate && keyboardLayout == m_keyboardLayout &&
+        recentApps == m_recentApps && settingsRequest == m_settingsRequest)
         return;
     m_darkMode = darkMode;
     m_windowButtonSide = side;
     m_windowButtonStyle = style;
     m_wallpaper = wallpaper;
     m_wallpaperOnLock = wallpaperOnLock;
+    m_accentMode = accentMode;
+    m_accentColor = accentColor;
     m_pinnedApps = pinnedApps;
     m_customPinnedApps = customPinnedApps;
     m_clockFormat = clockFormat;
@@ -156,6 +177,26 @@ void Appearance::setWallpaperOnLock(bool enabled)
 {
     if (assign(m_wallpaperOnLock, enabled)) {
         write(QStringLiteral("wallpaperOnLock"), enabled);
+        emit changed();
+    }
+}
+
+void Appearance::setAccentMode(const QString &mode)
+{
+    if (mode != QLatin1String("wallpaper") && mode != QLatin1String("custom"))
+        return;
+    if (assign(m_accentMode, mode)) {
+        write(QStringLiteral("accentMode"), mode);
+        emit changed();
+    }
+}
+
+void Appearance::setAccentColor(const QString &color)
+{
+    if (!isColor(color))
+        return;
+    if (assign(m_accentColor, color.toLower())) {
+        write(QStringLiteral("accentColor"), m_accentColor);
         emit changed();
     }
 }

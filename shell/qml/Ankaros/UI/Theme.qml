@@ -14,6 +14,8 @@ QtObject {
 
     readonly property Colors color: Colors {
         dark: theme.dark
+        wallpaper: Appearance.wallpaper
+        customAccent: Appearance.accentMode === "custom" ? Appearance.accentColor : ""
     }
     readonly property Spacing spacing: Spacing {}
     readonly property Radii radius: Radii {}
@@ -34,6 +36,9 @@ QtObject {
     // önceden derleyebilir (tipsiz QtObject ile ikisi de olmaz).
     component Colors: QtObject {
         property bool dark
+        // Vurgunun kaynağı: duvar kağıdının adı ve kullanıcının seçtiği renk (boşsa duvar kağıdından)
+        property string wallpaper
+        property string customAccent
 
         readonly property color surfacePanel: dark ? Qt.rgba(0.118, 0.110, 0.106, 0.62)
                                                    : Qt.rgba(1, 1, 1, 0.62)
@@ -45,7 +50,8 @@ QtObject {
         readonly property color scrim: dark ? Qt.rgba(0, 0, 0, 0.50) : Qt.rgba(0.078, 0.063, 0.047, 0.30)
         readonly property color textPrimary: dark ? "#f5f2ee" : "#1d1b19"
         readonly property color textSecondary: dark ? "#a39c95" : "#6b6560"
-        readonly property color textOnAccent: "#ffffff"
+        // Vurgunun üstündeki yazı ve simgeler: beyaz, vurgu çok açıksa koyu (karar 0020)
+        readonly property color textOnAccent: Accent.textOn(accent)
 
         // Renkli daire stilindeki pencere düğmeleri (color/windowButton/*)
         readonly property color windowClose: "#e5604a"
@@ -53,9 +59,14 @@ QtObject {
         readonly property color windowMaximize: "#5fb37a"
         readonly property color windowButtonInactive: dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.14)
 
-        // Vurgu koleksiyonu, "Ankara Taşı" modu
-        readonly property color accent: "#c0674e"
-        readonly property color accentSoft: Qt.rgba(0.753, 0.404, 0.306, 0.16)
+        // Vurgu rengi (karar 0020): kullanıcının seçtiği renk ya da duvar kağıdından türetilen renk.
+        // İkisi de pencere yüzeyinde okunur olacak şekilde (en az 3:1 kontrast) düzeltilir.
+        // Ankara Taşı duvar kağıdında tasarımdaki "Ankara Taşı" vurgusuna (#c0674e) yakın çıkar.
+        readonly property color wallpaperAccent: Accent.legible(
+            Accent.fromWallpaper(WallpaperPalettes.weightedColors(wallpaper, dark)), surfaceWindow)
+        readonly property color accent: customAccent !== ""
+            ? Accent.legible(customAccent, surfaceWindow) : wallpaperAccent
+        readonly property color accentSoft: Qt.alpha(accent, 0.16)
     }
 
     component Spacing: QtObject {

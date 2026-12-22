@@ -50,6 +50,9 @@ QtObject {
             cursorColor: Theme.color.accent
             selectionColor: Theme.color.accentSoft
             ansiColors: app.colors.ansi
+            // İstemin rengi (/etc/profile.d/ankaros-kabuk.sh). Yalnızca yeni sekmelerde değişir.
+            environment: ["ANKAROS_ACCENT_RGB=" + [Theme.color.accent.r, Theme.color.accent.g,
+                                                   Theme.color.accent.b].map(c => Math.round(c * 255)).join(";")]
             onFinished: app.viewFinished(view)
         }
     }
