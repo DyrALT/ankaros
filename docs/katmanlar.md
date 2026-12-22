@@ -44,8 +44,28 @@ ona `ank-paket` üzerinden bağlanır.
   varlık tanımı ve `#` ile başlamayan başvurular, PNG'de 1024x1024'ten büyük boyut reddedilir.
 - Paket betikleri soru soramaz (`DEBIAN_FRONTEND=noninteractive`), varsayılan cevap kullanılır. Yarıda kalmış bir
   kurulum varsa önce o tamamlanır (`dpkg --configure -a`).
-- İstekler sırayla işlenir: kurulum sürerken diğer `ank` komutları bekler. Ayrıntılı çıktı
-  `/var/log/ankaros-apps.log`'dadır.
+- Kurulumdan önce paket listesi yenilenir (`apt-get update`) ve bağımlılıklar indirilir, kurma ayrı bir
+  adımdır. Değişmiş ayar dosyalarında kullanıcınınki korunur.
+- İşi servisin bir alt süreci yapar, aynı anda tek iş çalışır. Sürerken gelen `kur` ve `kaldir` istekleri
+  "Başka bir işlem sürüyor" hatası alır, `liste` çalışır. Ayrıntılı çıktı `/var/log/ankaros-apps.log`'dadır.
+
+### Soket komutları
+
+Protokol diğer servislerle aynıdır (`system/common/protocol.h`): alanlar sekmeyle ayrılır, cevap `ok` ya da
+`hata <mesaj>` ile biter. [Paket Merkezi](paket-merkezi.md) ve `ank` bunları kullanır.
+
+| Komut | Görevi |
+|---|---|
+| `liste` | Kurulu paketler |
+| `kur <dosya> <şifre>`, `kaldir <paket> <şifre>` | Cevap iş bitince gelir |
+| `katman-kur`, `katman-guncelle`, `katman-sil` `<ad> <şifre>` | Cevap iş bitince gelir |
+| `durdur` | Süren işi durdurur. İşi başlatan kullanıcı ya da root, yalnızca indirme aşamalarında |
+| `izle` | Durumu gönderir, bağlantı açık kalır, her değişiklikte yenisini gönderir |
+
+`izle` satırları: `katman <ad> <başlık> <kurulu> <paket sayısı> <KiB>`,
+`uygulama <paket> <ad> <katman> <sürüm> <KiB> <açılabilir>` ve iş sürerken
+`is <komut> <ad> <aşama> <yüzde> <adım> <toplam> <durdurulabilir>` (yüzde bilinmiyorsa -1, aşamalar
+henüz belli değilse adım ve toplam 0).
 
 ## Kurulum
 
@@ -100,7 +120,8 @@ UTM'de (gerçek GPU) VS Code henüz denenmedi. VS Code sistem D-Bus'ını (`/run
 - Terminalde çalışan uygulamalar (`Terminal=true`) kurulur ama başlat paneline eklenmez.
 - Yalnızca `ank` ile kurulanlar listelenir ve kaldırılır. `ank katman calistir debian -- apt install` ile
   kurulanlar başlat paneline gelmez.
-- Kurulum ilerlemesi yüzde olarak gösterilmiyor.
+- `ank kur` ilerlemeyi göstermiyor, yüzde yalnızca Paket Merkezi'nde.
+- `ank katman kur` ile elle kurulan katmanın boyutu, ilk paket işine kadar Paket Merkezi'nde görünmez.
 - Katmanda Türkçe yerel ayar (`tr_TR.UTF-8`) yok, uygulamalar `C.UTF-8`'e düşüyor. Katman kurulurken
   `locales` eklenecek.
 - ankaros'un yazı tipleri katmanla paylaşılmıyor, uygulamalar Debian'ın yazı tiplerini kullanıyor.

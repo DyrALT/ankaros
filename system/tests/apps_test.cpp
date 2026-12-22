@@ -1,6 +1,7 @@
 #include "appicon.h"
 #include "appstore.h"
 #include "check.h"
+#include "progress.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -285,8 +286,32 @@ static void namesIconFiles()
     CHECK(parseDesktopEntry(std::string("[Desktop Entry]\nIcon=/..\0a/x.png\n", 33)).icon.empty());
 }
 
+void readsProgress()
+{
+    CHECK_EQ(curlPercent("#######              45.2%").value_or(-1), 45);
+    CHECK_EQ(curlPercent("######################## 100.0%").value_or(-1), 100);
+    CHECK_EQ(curlPercent("  0.0%").value_or(-1), 0);
+    CHECK(!curlPercent(""));
+    CHECK(!curlPercent("%"));
+    CHECK(!curlPercent("disk doluluk 95%"));
+    CHECK(!curlPercent("#=#=-  #"));
+
+    CHECK_EQ(aptPercent("dlstatus:1:12.5:Retrieving file 1 of 8").value_or(-1), 12);
+    CHECK_EQ(aptPercent("dlstatus:3:20:Retrieving file 3 of 8").value_or(-1), 20);
+    CHECK_EQ(aptPercent("pmstatus:foot:45.4545:Unpacking foot (arm64)").value_or(-1), 45);
+    CHECK_EQ(aptPercent("pmstatus:libc6:arm64:60.0:Configuring libc6").value_or(-1), 60);
+    CHECK(!aptPercent("pmstatus:foot"));
+    CHECK(!aptPercent("dlstatus:"));
+    CHECK(!aptPercent("Get:1 http://deb.debian.org/debian trixie"));
+
+    CHECK_EQ(shortPackageName("/home/a/code_1.2_arm64.deb"), std::string("code"));
+    CHECK_EQ(shortPackageName("/home/a/zoom.deb"), std::string("zoom"));
+    CHECK_EQ(shortPackageName("/home/a/_x.deb"), std::string("paket"));
+}
+
 int main()
 {
+    readsProgress();
     recognizesPackages();
     readsDesktopFiles();
     makesAppRecords();

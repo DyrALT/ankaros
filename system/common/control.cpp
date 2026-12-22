@@ -38,6 +38,14 @@ void sendAll(int fd, const std::string &data)
     }
 }
 
+std::string format(const ControlServer::Reply &reply)
+{
+    std::string response;
+    for (const std::string &line : reply.lines)
+        response += line + "\n";
+    return response + (reply.error.empty() ? "ok\n" : "hata " + reply.error + "\n");
+}
+
 } // namespace
 
 bool ControlServer::listen(const char *path, int epollFd, Handler handler)
@@ -82,8 +90,10 @@ bool ControlServer::handle(int fd)
         accept();
         return true;
     }
-    if (std::find(m_subscribers.begin(), m_subscribers.end(), fd) != m_subscribers.end()) {
-        // Abone bir şey göndermez, okunabilir olması bağlantıyı kapattığı anlamına gelir
+    if (std::find(m_subscribers.begin(), m_subscribers.end(), fd) != m_subscribers.end() ||
+        std::find(m_deferred.begin(), m_deferred.end(), fd) != m_deferred.end()) {
+        // Abone ya da bekleyen istemci bir şey göndermez, okunabilir olması bağlantıyı kapattığı
+        // anlamına gelir
         char buffer[64];
         if (read(fd, buffer, sizeof buffer) <= 0)
             drop(fd);
@@ -122,9 +132,12 @@ void ControlServer::finish(int fd, const std::string &line)
     } else {
         const Reply reply = m_handler(command, credentials.uid);
         subscribe = reply.subscribe;
-        for (const std::string &replyLine : reply.lines)
-            response += replyLine + "\n";
-        response += reply.error.empty() ? "ok\n" : "hata " + reply.error + "\n";
+        if (reply.deferred) {
+            m_clients.erase(fd);
+            m_deferred.push_back(fd);
+            return;
+        }
+        response = format(reply);
     }
     sendAll(fd, response);
     m_clients.erase(fd);
@@ -133,14 +146,27 @@ void ControlServer::finish(int fd, const std::string &line)
         return;
     }
     epoll_ctl(m_epollFd, EPOLL_CTL_DEL, fd, nullptr);
+    // Servis bir alt süreç başlattıysa fd'nin kopyası orada açık kalmış olabilir, istemci yine de
+    // bağlantının bittiğini görmeli
+    shutdown(fd, SHUT_RDWR);
     close(fd);
 }
 
 void ControlServer::drop(int fd)
 {
     std::erase(m_subscribers, fd);
+    std::erase(m_deferred, fd);
     epoll_ctl(m_epollFd, EPOLL_CTL_DEL, fd, nullptr);
     close(fd);
+}
+
+void ControlServer::complete(const Reply &reply)
+{
+    const std::string response = format(reply);
+    for (int fd : std::vector<int>(m_deferred)) {
+        sendAll(fd, response);
+        drop(fd);
+    }
 }
 
 void ControlServer::broadcast(const std::vector<std::string> &lines)

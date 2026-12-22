@@ -8,6 +8,7 @@
 | [ses.md](ses.md) | Ses (PipeWire, WirePlumber), D-Bus, `Audio` sınıfı ve ses arayüzü |
 | [ag.md](ag.md) | Kablolu ağ servisi (ankaros-network) ve Ayarlar › Ağ |
 | [katmanlar.md](katmanlar.md) | Uyumluluk katmanları: `ank katman`, `ankaros-katman`, Debian katmanı |
+| [paket-merkezi.md](paket-merkezi.md) | Paket Merkezi uygulaması: dosyadan kurma, kaldırma, katmanlar |
 | [xwayland.md](xwayland.md) | X11 uygulamaları: Xwayland, xwayland-satellite, ankaros-x11 |
 | [wayland-protokolleri.md](wayland-protokolleri.md) | Compositor'ın sunduğu protokoller, sınırları, eklenmeyenler |
 | [pencere-yonetimi.md](pencere-yonetimi.md) | Pencere taşıma, boyutlandırma, yaslama, Alt+Tab ve kısayollar |

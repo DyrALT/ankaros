@@ -1,12 +1,13 @@
 // ankaros-apps: paketleri uyumluluk katmanlarına kurar ve kaldırır, uygulama listesini günceller
 // (docs/katmanlar.md, karar 0016). Root olarak çalışır. Paket betikleri katmanda root olarak
-// çalıştığı için kurma ve kaldırma kullanıcının şifresini ister. İstekler sırayla işlenir, kurulum
-// bitene kadar yeni istek cevap almaz.
+// çalıştığı için kurma ve kaldırma kullanıcının şifresini ister. İşi ayrı bir alt süreç yapar,
+// servis o sırada ilerlemeyi izleyenlere (Paket Merkezi) yayınlar. Aynı anda tek iş çalışır.
 #include "accounts.h"
 #include "appicon.h"
 #include "appstore.h"
 #include "control.h"
 #include "layer.h"
+#include "progress.h"
 #include "protocol.h"
 
 #include <algorithm>
@@ -17,6 +18,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <pwd.h>
 #include <signal.h>
@@ -26,6 +28,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 using namespace ankaros;
@@ -38,6 +41,7 @@ constexpr const char *iconDirectory = "/var/lib/ankaros/simgeler";
 constexpr size_t maxDesktopSize = 64 * 1024;
 constexpr const char *logPath = "/var/log/ankaros-apps.log";
 constexpr const char *layerName = "debian";
+constexpr const char *layerTitle = "Debian 13";
 const std::string logHint = std::string(" (ayrıntı: ") + logPath + ")";
 
 std::string readFile(const std::string &path)
@@ -66,49 +70,211 @@ bool writeFile(const std::string &path, const std::string &text)
     return false;
 }
 
-// Komutu çalıştırır, çıktısı günlüğe (output verilmişse oraya) gider. Çıkış kodunu döner.
-int run(const std::vector<std::string> &arguments, std::string *output = nullptr)
+// Alt sürecin (işi yapan) servise yazdığı satırlar: asama, satir, hata, gecici. Serviste -1'dir.
+int reportFd = -1;
+
+void report(const std::string &line)
 {
-    int pipeFds[2] = {-1, -1};
-    if (output && pipe2(pipeFds, O_CLOEXEC) != 0)
-        return -1;
-    const pid_t pid = fork();
-    if (pid < 0)
-        return -1;
-    if (pid == 0) {
-        const int null = open("/dev/null", O_RDONLY);
-        dup2(null, STDIN_FILENO);
-        const int log = open(logPath, O_WRONLY | O_CREAT | O_APPEND, 0640);
-        dup2(output ? pipeFds[1] : log, STDOUT_FILENO);
-        dup2(log, STDERR_FILENO);
-        std::vector<char *> argv;
-        for (const std::string &argument : arguments)
-            argv.push_back(const_cast<char *>(argument.c_str()));
-        argv.push_back(nullptr);
-        execvp(argv[0], argv.data());
-        _exit(127);
+    const std::string text = line + '\n';
+    if (reportFd >= 0 && write(reportFd, text.data(), text.size()) < 0)
+        fprintf(stderr, "ilerleme bildirilemedi: %s\n", strerror(errno));
+}
+
+// İşin aşamaları. Yüzde bilinmiyorsa -1'dir.
+class Stages
+{
+public:
+    explicit Stages(int total)
+        : m_total(total)
+    {}
+    // stoppable: bu aşama yarıda kesilebilir (indirme). Paket kurulurken kesmek katmanı bozabilir,
+    // o sırada durdurma sinyali yok sayılır. Çalıştırılan programlar da bunu devralır.
+    void next(const std::string &label, bool stoppable)
+    {
+        ++m_step;
+        m_label = label;
+        m_percent = -1;
+        m_stoppable = stoppable;
+        signal(SIGTERM, stoppable ? SIG_DFL : SIG_IGN);
+        send();
     }
-    if (output) {
-        close(pipeFds[1]);
-        char buffer[4096];
-        ssize_t n;
-        while ((n = read(pipeFds[0], buffer, sizeof buffer)) > 0)
-            output->append(buffer, static_cast<size_t>(n));
-        close(pipeFds[0]);
+    // Aşama sürerken yapılan iş değişti
+    void relabel(const std::string &label)
+    {
+        m_label = label;
+        m_percent = -1;
+        send();
     }
+    void percent(int value)
+    {
+        if (value == m_percent)
+            return;
+        m_percent = value;
+        send();
+    }
+
+private:
+    void send() const
+    {
+        report("asama\t" + m_label + '\t' + std::to_string(m_percent) + '\t' +
+               std::to_string(m_step) + '\t' + std::to_string(m_total) + '\t' +
+               (m_stoppable ? "1" : "0"));
+    }
+
+    std::string m_label;
+    int m_step = 0;
+    int m_total = 0;
+    int m_percent = -1;
+    bool m_stoppable = false;
+};
+
+int waitFor(pid_t pid)
+{
     int status = 0;
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
     }
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-int runInLayer(std::vector<std::string> arguments, std::string *output = nullptr)
+// Komutu başlatır. output >= 0 ise standart çıktı oraya, yoksa günlüğe gider. mergeErrors: standart
+// hata da output'a gider.
+pid_t start(const std::vector<std::string> &arguments, int output, bool mergeErrors)
+{
+    const pid_t pid = fork();
+    if (pid != 0)
+        return pid;
+    const int null = open("/dev/null", O_RDONLY);
+    dup2(null, STDIN_FILENO);
+    const int log = open(logPath, O_WRONLY | O_CREAT | O_APPEND, 0640);
+    dup2(output >= 0 ? output : log, STDOUT_FILENO);
+    dup2(output >= 0 && mergeErrors ? output : log, STDERR_FILENO);
+    std::vector<char *> argv;
+    for (const std::string &argument : arguments)
+        argv.push_back(const_cast<char *>(argument.c_str()));
+    argv.push_back(nullptr);
+    execvp(argv[0], argv.data());
+    _exit(127);
+}
+
+// Komutu çalıştırır, çıktısı günlüğe (output verilmişse oraya) gider. Çıkış kodunu döner.
+int run(const std::vector<std::string> &arguments, std::string *output = nullptr)
+{
+    int pipeFds[2] = {-1, -1};
+    if (output && pipe2(pipeFds, O_CLOEXEC) != 0)
+        return -1;
+    const pid_t pid = start(arguments, pipeFds[1], false);
+    if (output) {
+        close(pipeFds[1]);
+        char buffer[4096];
+        ssize_t n;
+        while (pid > 0 && (n = read(pipeFds[0], buffer, sizeof buffer)) > 0)
+            output->append(buffer, static_cast<size_t>(n));
+        close(pipeFds[0]);
+    }
+    return pid > 0 ? waitFor(pid) : -1;
+}
+
+// Komutu çalıştırır, çıktısını satır satır verir (curl'ün çubuğu gibi \r ile yenilenen satırlar da
+// ayrı sayılır). onLine satırı ilerleme olarak tanırsa true döner, diğer satırlar günlüğe yazılır.
+int runWatched(const std::vector<std::string> &arguments,
+               const std::function<bool(const std::string &)> &onLine)
+{
+    int pipeFds[2] = {-1, -1};
+    if (pipe2(pipeFds, O_CLOEXEC) != 0)
+        return -1;
+    const pid_t pid = start(arguments, pipeFds[1], true);
+    close(pipeFds[1]);
+    const int log = open(logPath, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0640);
+    std::string line;
+    auto flush = [&] {
+        if (!line.empty() && !onLine(line)) {
+            line += '\n';
+            if (write(log, line.data(), line.size()) < 0)
+                fprintf(stderr, "günlüğe yazılamadı: %s\n", strerror(errno));
+        }
+        line.clear();
+    };
+    char buffer[4096];
+    ssize_t n;
+    while (pid > 0 && (n = read(pipeFds[0], buffer, sizeof buffer)) > 0) {
+        for (ssize_t i = 0; i < n; ++i) {
+            if (buffer[i] == '\n' || buffer[i] == '\r')
+                flush();
+            else
+                line += buffer[i];
+        }
+    }
+    flush();
+    close(log);
+    close(pipeFds[0]);
+    return pid > 0 ? waitFor(pid) : -1;
+}
+
+std::vector<std::string> inLayer(std::vector<std::string> arguments)
 {
     // Paket betikleri soru sormasın: cevaplayacak kimse yok, kurulum sonsuza kadar beklerdi (ör. VS
     // Code'un "Microsoft deposu eklensin mi?" sorusu). debconf varsayılan cevabı kullanır.
     arguments.insert(arguments.begin(),
                      {"ankaros-katman", layerName, "--", "env", "DEBIAN_FRONTEND=noninteractive"});
-    return run(arguments, output);
+    return arguments;
+}
+
+int runInLayer(std::vector<std::string> arguments, std::string *output = nullptr)
+{
+    return run(inLayer(std::move(arguments)), output);
+}
+
+// apt-get'i katmanda çalıştırır, yüzdesini aşamaya yazar
+int runApt(const std::vector<std::string> &arguments, Stages &stages)
+{
+    // Değişmiş bir ayar dosyası için dpkg soru sormaz, kullanıcınınkini korur
+    std::vector<std::string> command = {"apt-get",
+                                        "-y",
+                                        "-q",
+                                        "-o",
+                                        "APT::Status-Fd=1",
+                                        "-o",
+                                        "Dpkg::Options::=--force-confdef",
+                                        "-o",
+                                        "Dpkg::Options::=--force-confold"};
+    command.insert(command.end(), arguments.begin(), arguments.end());
+    return runWatched(inLayer(command), [&](const std::string &line) {
+        const std::optional<int> percent = aptPercent(line);
+        if (percent)
+            stages.percent(*percent);
+        return percent.has_value();
+    });
+}
+
+std::string layerDirectory()
+{
+    return std::filesystem::path(layerRoot(layerName)).parent_path().string();
+}
+
+bool layerInstalled()
+{
+    return access((layerRoot(layerName) + "/usr/bin").c_str(), F_OK) == 0;
+}
+
+int installLayer(Stages &stages)
+{
+    stages.next("Debian katmanı indiriliyor", true);
+    return runWatched({"ank", "katman", "kur", layerName}, [&](const std::string &line) {
+        if (line == "Açılıyor...")
+            stages.relabel("Debian katmanı açılıyor");
+        const std::optional<int> percent = curlPercent(line);
+        if (percent)
+            stages.percent(*percent);
+        return percent.has_value();
+    });
+}
+
+// Katmanın boyutunu (KiB) yanına yazar: hesaplamak saniyeler sürer, her açılışta yapılmaz
+void saveLayerSize()
+{
+    std::string size;
+    if (run({"du", "-sk", layerRoot(layerName)}, &size) == 0)
+        writeFile(layerDirectory() + "/boyut", size.substr(0, size.find_first_of("\t ")) + '\n');
 }
 
 std::vector<InstalledApp> loadRegistry()
@@ -218,6 +384,7 @@ std::string copyToTemporary(const std::string &path, std::string &directory)
     if (!mkdtemp(pattern))
         return "Geçici klasör oluşturulamadı";
     directory = pattern;
+    report("gecici\t" + directory);
     // apt paketleri ayrı bir kullanıcıyla da okur
     chmod(directory.c_str(), 0755);
     const std::string target = directory + "/paket.deb";
@@ -229,79 +396,139 @@ std::string copyToTemporary(const std::string &path, std::string &directory)
     return {};
 }
 
-ControlServer::Reply install(const std::string &path)
+// Kurulabilir mi: iş başlamadan, şifre denetiminden sonra bakılır. Boş dize: kurulabilir.
+std::string packageProblem(const std::string &path)
 {
-    ControlServer::Reply reply;
     struct stat info = {};
-    if (stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) {
-        reply.error = "Dosya bulunamadı: " + path;
-        return reply;
-    }
+    if (stat(path.c_str(), &info) != 0 || !S_ISREG(info.st_mode))
+        return "Dosya bulunamadı: " + path;
     const PackageKind kind = packageKind(path);
-    if (kind != PackageKind::Deb) {
-        reply.error = unsupported(kind);
-        return reply;
-    }
-    if (access((layerRoot(layerName) + "/usr/bin").c_str(), F_OK) != 0 &&
-        run({"ank", "katman", "kur", layerName}) != 0) {
-        reply.error = "Debian katmanı kurulamadı" + logHint;
-        return reply;
-    }
+    return kind == PackageKind::Deb ? "" : unsupported(kind);
+}
 
-    std::string directory;
-    reply.error = copyToTemporary(path, directory);
-    if (reply.error.empty()) {
-        const std::string target = directory + "/paket.deb";
-        std::string package;
-        runInLayer({"dpkg-deb", "-f", target, "Package"}, &package);
-        while (!package.empty() && (package.back() == '\n' || package.back() == '\r'))
-            package.pop_back();
-        if (!validPackageName(package)) {
-            reply.error = "Geçerli bir .deb paketi değil";
-        } else if (runInLayer({"dpkg", "--configure", "-a"}) != 0) {
-            // Yarıda kalmış bir kurulum (ör. bilgisayar kapandı) önce tamamlanmazsa apt çalışmaz
-            reply.error = "Yarım kalan kurulum tamamlanamadı" + logHint;
-        } else if (runInLayer({"apt-get", "install", "-y", "-q", target}) != 0) {
-            reply.error = "Paket kurulamadı" + logHint;
-        } else {
-            std::vector<InstalledApp> apps = loadRegistry();
-            const std::vector<InstalledApp> before = apps;
-            std::erase_if(apps, [&](const InstalledApp &app) { return app.package == package; });
-            for (const InstalledApp &app : readPackageApps(package)) {
-                apps.push_back(app);
-                reply.lines.push_back(package + '\t' + app.name);
-            }
-            if (saveRegistry(apps)) {
-                removeUnusedIcons(before, apps);
-            } else {
-                removeUnusedIcons(apps, before);
-                reply.error = "Uygulama listesi yazılamadı";
-            }
-        }
+// Aşağıdaki işler alt süreçte çalışır. Hata mesajını döner, başarılıysa boş.
+
+std::string installCopied(const std::string &target, Stages &stages)
+{
+    std::string package;
+    runInLayer({"dpkg-deb", "-f", target, "Package"}, &package);
+    while (!package.empty() && (package.back() == '\n' || package.back() == '\r'))
+        package.pop_back();
+    if (!validPackageName(package))
+        return "Geçerli bir .deb paketi değil";
+
+    stages.next("Hazırlanıyor", false);
+    // Yarıda kalmış bir kurulum (ör. bilgisayar kapandı) önce tamamlanmazsa apt çalışmaz
+    if (runInLayer({"dpkg", "--configure", "-a"}) != 0)
+        return "Yarım kalan kurulum tamamlanamadı" + logHint;
+    stages.next("İndiriliyor", true);
+    // Eskimiş listeyle depoda artık olmayan sürümler istenir. İnternet yoksa eldeki listeyle
+    // denenir.
+    runInLayer({"apt-get", "update", "-q"});
+    if (runApt({"install", "--download-only", target}, stages) != 0)
+        return "Paket ya da bağımlılıkları indirilemedi" + logHint;
+    stages.next("Kuruluyor", false);
+    if (runApt({"install", target}, stages) != 0)
+        return "Paket kurulamadı" + logHint;
+
+    std::vector<InstalledApp> apps = loadRegistry();
+    const std::vector<InstalledApp> before = apps;
+    std::erase_if(apps, [&](const InstalledApp &app) { return app.package == package; });
+    for (const InstalledApp &app : readPackageApps(package)) {
+        apps.push_back(app);
+        report("satir\t" + package + '\t' + app.name);
     }
+    if (!saveRegistry(apps)) {
+        removeUnusedIcons(apps, before);
+        return "Uygulama listesi yazılamadı";
+    }
+    removeUnusedIcons(before, apps);
+    saveLayerSize();
+    return {};
+}
+
+std::string install(const std::string &path)
+{
+    const bool needsLayer = !layerInstalled();
+    Stages stages(needsLayer ? 4 : 3);
+    if (needsLayer && installLayer(stages) != 0)
+        return "Debian katmanı kurulamadı" + logHint;
+    std::string directory;
+    std::string error = copyToTemporary(path, directory);
+    if (error.empty())
+        error = installCopied(directory + "/paket.deb", stages);
     if (!directory.empty()) {
         std::error_code ignored;
         std::filesystem::remove_all(directory, ignored);
     }
-    return reply;
+    return error;
 }
 
-ControlServer::Reply remove(const std::string &package)
+bool registered(const std::string &package)
 {
-    ControlServer::Reply reply;
+    const std::vector<InstalledApp> apps = loadRegistry();
+    return validPackageName(package) &&
+           std::any_of(apps.begin(), apps.end(),
+                       [&](const InstalledApp &app) { return app.package == package; });
+}
+
+// Koşula uyan kayıtları listeden ve simgelerini diskten siler
+std::string forget(const std::function<bool(const InstalledApp &)> &matches)
+{
     std::vector<InstalledApp> apps = loadRegistry();
     const std::vector<InstalledApp> before = apps;
-    std::erase_if(apps, [&](const InstalledApp &app) { return app.package == package; });
-    if (!validPackageName(package) || apps.size() == before.size()) {
-        reply.error = "Bu paket ank ile kurulmamış: " + package;
-    } else if (runInLayer({"apt-get", "purge", "--autoremove", "-y", "-q", package}) != 0) {
-        reply.error = "Paket kaldırılamadı" + logHint;
-    } else if (saveRegistry(apps)) {
-        removeUnusedIcons(before, apps);
-    } else {
-        reply.error = "Uygulama listesi yazılamadı";
-    }
-    return reply;
+    std::erase_if(apps, matches);
+    if (!saveRegistry(apps))
+        return "Uygulama listesi yazılamadı";
+    removeUnusedIcons(before, apps);
+    return {};
+}
+
+std::string remove(const std::string &package)
+{
+    Stages stages(1);
+    stages.next("Kaldırılıyor", false);
+    if (runApt({"purge", "--autoremove", package}, stages) != 0)
+        return "Paket kaldırılamadı" + logHint;
+    const std::string error =
+        forget([&](const InstalledApp &app) { return app.package == package; });
+    saveLayerSize();
+    return error;
+}
+
+std::string addLayer()
+{
+    Stages stages(1);
+    if (installLayer(stages) != 0)
+        return "Debian katmanı kurulamadı" + logHint;
+    saveLayerSize();
+    return {};
+}
+
+std::string removeLayer()
+{
+    Stages stages(1);
+    stages.next("Siliniyor", false);
+    if (run({"ank", "katman", "sil", layerName}) != 0)
+        return "Katman silinemedi" + logHint;
+    return forget([](const InstalledApp &app) { return app.layer == layerName; });
+}
+
+std::string updateLayer()
+{
+    Stages stages(3);
+    stages.next("Hazırlanıyor", false);
+    if (runInLayer({"dpkg", "--configure", "-a"}) != 0)
+        return "Yarım kalan kurulum tamamlanamadı" + logHint;
+    stages.next("İndiriliyor", true);
+    if (runInLayer({"apt-get", "update", "-q"}) != 0 ||
+        runApt({"upgrade", "--download-only"}, stages) != 0)
+        return "Güncellemeler indirilemedi" + logHint;
+    stages.next("Güncelleniyor", false);
+    if (runApt({"upgrade"}, stages) != 0)
+        return "Katman güncellenemedi" + logHint;
+    saveLayerSize();
+    return {};
 }
 
 // Root şifre vermez. Diğer kullanıcılar kendi şifrelerini verir, giriş ekranındakiyle aynı denetim.
@@ -320,6 +547,267 @@ std::string authorize(uid_t uid, const std::string &password)
     return {};
 }
 
+// Süren iş: alt sürecin ilerlemesi buraya okunur
+struct Job
+{
+    pid_t pid = -1;
+    int fd = -1;
+    uid_t uid = 0;
+    std::string kind; // kur, kaldir, katman-kur, katman-sil, katman-guncelle
+    std::string name;
+    std::string buffer;
+    std::string stage; // "etiket yüzde adım toplam durdurulabilir", sekmeyle
+    std::string temporary;
+    bool stoppable = false;
+    bool stopped = false;
+    ControlServer::Reply reply;
+
+    bool running() const { return pid > 0; }
+};
+
+ControlServer control;
+int epollFd = -1;
+Job job;
+std::vector<std::string> installedLines;
+
+std::string firstLine(const std::string &text)
+{
+    return text.substr(0, text.find_first_of("\r\n\t"));
+}
+
+// Kurulu katman ve paketler (docs/katmanlar.md, "izle"). Sürüm ve boyut dpkg'den gelir.
+void refreshInstalled()
+{
+    installedLines.clear();
+    // Bir paketin birden çok uygulaması olabilir, listede paket bir kez görünür
+    std::vector<std::pair<std::string, std::string>> packages;
+    for (const InstalledApp &app : loadRegistry()) {
+        const auto known = std::find_if(packages.begin(), packages.end(), [&](const auto &entry) {
+            return entry.first == app.package;
+        });
+        if (known == packages.end())
+            packages.emplace_back(app.package, app.name);
+        else if (known->second.empty())
+            known->second = app.name;
+    }
+    const bool installed = layerInstalled();
+    installedLines.push_back(
+        std::string("katman\t") + layerName + '\t' + layerTitle + '\t' + (installed ? "1" : "0") +
+        '\t' + std::to_string(packages.size()) + '\t' +
+        (installed ? firstLine(readFile(layerDirectory() + "/boyut")) : std::string()));
+    if (packages.empty() || !installed)
+        return;
+
+    std::vector<std::string> query = {"dpkg-query", "-W", "-f",
+                                      "${Package}\\t${Version}\\t${Installed-Size}\\n"};
+    for (const auto &entry : packages)
+        query.push_back(entry.first);
+    std::string output;
+    runInLayer(query, &output);
+    for (const auto &[package, name] : packages) {
+        std::string details = "\t";
+        std::stringstream lines(output);
+        for (std::string line; std::getline(lines, line);) {
+            if (line.starts_with(package + '\t'))
+                details = line.substr(package.size() + 1);
+        }
+        installedLines.push_back("uygulama\t" + package + '\t' + (name.empty() ? package : name) +
+                                 '\t' + layerTitle + '\t' + details + '\t' +
+                                 (name.empty() ? "0" : "1"));
+    }
+}
+
+std::vector<std::string> stateLines()
+{
+    std::vector<std::string> lines = installedLines;
+    if (job.running() && !job.stage.empty())
+        lines.push_back("is\t" + job.kind + '\t' + job.name + '\t' + job.stage);
+    return lines;
+}
+
+// İşi alt süreçte başlatır. İstemci iş bitince cevap alır.
+ControlServer::Reply startJob(const std::string &kind, const std::string &name, uid_t uid,
+                              const std::function<std::string()> &work)
+{
+    ControlServer::Reply reply;
+    int pipeFds[2] = {-1, -1};
+    if (pipe2(pipeFds, O_CLOEXEC) != 0) {
+        reply.error = "İş başlatılamadı";
+        return reply;
+    }
+    const pid_t pid = fork();
+    if (pid == 0) {
+        // Kendi süreç grubu: durdurulunca çalıştırdığı programlar da durur
+        setpgid(0, 0);
+        close(pipeFds[0]);
+        reportFd = pipeFds[1];
+        const std::string error = work();
+        if (!error.empty())
+            report("hata\t" + error);
+        report("bitti");
+        _exit(0);
+    }
+    close(pipeFds[1]);
+    if (pid < 0) {
+        close(pipeFds[0]);
+        reply.error = "İş başlatılamadı";
+        return reply;
+    }
+    setpgid(pid, pid);
+    fcntl(pipeFds[0], F_SETFL, O_NONBLOCK);
+    job = Job();
+    job.pid = pid;
+    job.fd = pipeFds[0];
+    job.uid = uid;
+    job.kind = kind;
+    job.name = name;
+    // "bitti" satırı gelmezse alt süreç yarıda ölmüştür
+    job.reply.error = "İşlem yarıda kesildi" + logHint;
+    epoll_event event{};
+    event.events = EPOLLIN;
+    event.data.fd = job.fd;
+    epoll_ctl(epollFd, EPOLL_CTL_ADD, job.fd, &event);
+    // Alt süreç ilk aşamayı bildirmeden: izleyen, şifrenin kabul edildiğini hemen görsün
+    job.stage = "Hazırlanıyor\t-1\t0\t0\t0";
+    control.broadcast(stateLines());
+    reply.deferred = true;
+    return reply;
+}
+
+void finishJob()
+{
+    epoll_ctl(epollFd, EPOLL_CTL_DEL, job.fd, nullptr);
+    close(job.fd);
+    waitFor(job.pid);
+    // Yarıda ölen sürecin bıraktıkları
+    std::error_code ignored;
+    if (!job.temporary.empty())
+        std::filesystem::remove_all(job.temporary, ignored);
+    std::filesystem::remove_all(std::filesystem::path(layerDirectory()).parent_path() /
+                                    (std::string(".indirme-") + layerName),
+                                ignored);
+    ControlServer::Reply reply = job.reply;
+    if (job.stopped && !reply.error.empty())
+        reply.error = "Durduruldu";
+    job = Job();
+    refreshInstalled();
+    control.broadcast(stateLines());
+    control.complete(reply);
+}
+
+void readJob()
+{
+    char buffer[4096];
+    ssize_t n;
+    while ((n = read(job.fd, buffer, sizeof buffer)) > 0)
+        job.buffer.append(buffer, static_cast<size_t>(n));
+    const bool ended = n == 0 || (errno != EAGAIN && errno != EINTR);
+
+    bool changed = false;
+    std::string error;
+    size_t end;
+    while ((end = job.buffer.find('\n')) != std::string::npos) {
+        const std::string line = job.buffer.substr(0, end);
+        job.buffer.erase(0, end + 1);
+        const size_t tab = line.find('\t');
+        const std::string type = line.substr(0, tab);
+        const std::string value = tab == std::string::npos ? "" : line.substr(tab + 1);
+        if (type == "asama") {
+            job.stage = value;
+            job.stoppable = value.ends_with("\t1");
+            changed = true;
+        } else if (type == "satir") {
+            job.reply.lines.push_back(value);
+        } else if (type == "gecici") {
+            job.temporary = value;
+        } else if (type == "hata") {
+            job.reply.error = value;
+            job.reply.lines.clear();
+            error = value;
+        } else if (type == "bitti" && error.empty()) {
+            job.reply.error.clear();
+        }
+    }
+    if (ended)
+        finishJob();
+    else if (changed)
+        control.broadcast(stateLines());
+}
+
+ControlServer::Reply stopJob(uid_t uid)
+{
+    ControlServer::Reply reply;
+    if (!job.running()) {
+        reply.error = "Süren bir işlem yok";
+    } else if (uid != 0 && uid != job.uid) {
+        reply.error = "Bu işlemi başka bir kullanıcı başlattı";
+    } else if (!job.stoppable) {
+        reply.error = "Bu aşama durdurulamaz";
+    } else {
+        job.stopped = true;
+        kill(-job.pid, SIGTERM);
+    }
+    return reply;
+}
+
+// Şifre isteyen komutlar. target: paket dosyası, paket adı ya da katman adı
+ControlServer::Reply handleJobCommand(const std::string &name, const std::string &target,
+                                      const std::string &password, uid_t uid)
+{
+    ControlServer::Reply reply;
+    const bool layerCommand = name.starts_with("katman-");
+    if (job.running())
+        reply.error = "Başka bir işlem sürüyor, bitmesini bekleyin";
+    else
+        reply.error = authorize(uid, password);
+    if (!reply.error.empty())
+        return reply;
+
+    if (name == "kur")
+        reply.error = packageProblem(target);
+    else if (name == "kaldir" && !registered(target))
+        reply.error = "Bu paket ank ile kurulmamış: " + target;
+    else if (layerCommand && target != layerName)
+        reply.error = "Bilinmeyen katman: " + target;
+    else if (layerCommand && (name == "katman-kur") == layerInstalled())
+        reply.error = name == "katman-kur" ? "Katman zaten kurulu" : "Katman kurulu değil";
+    if (!reply.error.empty())
+        return reply;
+
+    if (name == "kur")
+        return startJob(name, shortPackageName(target), uid, [&] { return install(target); });
+    if (name == "kaldir")
+        return startJob(name, target, uid, [&] { return remove(target); });
+    return startJob(name, target, uid,
+                    name == "katman-kur"   ? addLayer
+                    : name == "katman-sil" ? removeLayer
+                                           : updateLayer);
+}
+
+ControlServer::Reply handleCommand(const std::vector<std::string> &command, uid_t uid)
+{
+    ControlServer::Reply reply;
+    const std::string &name = command[0];
+    if (name == "liste") {
+        for (const InstalledApp &app : loadRegistry())
+            reply.lines.push_back(app.package + '\t' + app.name);
+    } else if (name == "izle") {
+        // Katman ank ile elle de kurulup silinebilir, her yeni izleyicide yeniden okunur
+        refreshInstalled();
+        reply.lines = stateLines();
+        reply.subscribe = true;
+    } else if (name == "durdur") {
+        reply = stopJob(uid);
+    } else if ((name == "kur" || name == "kaldir" || name == "katman-kur" || name == "katman-sil" ||
+                name == "katman-guncelle") &&
+               command.size() >= 2) {
+        reply = handleJobCommand(name, command[1], command.size() > 2 ? command[2] : "", uid);
+    } else {
+        reply.error = "bilinmeyen komut: " + name;
+    }
+    return reply;
+}
+
 } // namespace
 
 int main()
@@ -329,26 +817,9 @@ int main()
         return 1;
     }
     signal(SIGPIPE, SIG_IGN);
-    const int epollFd = epoll_create1(EPOLL_CLOEXEC);
-    ControlServer control;
+    epollFd = epoll_create1(EPOLL_CLOEXEC);
     mkdir("/run/ankaros", 0755);
-    const bool listening = control.listen(
-        appsSocketPath, epollFd, [](const std::vector<std::string> &command, uid_t uid) {
-            ControlServer::Reply reply;
-            const std::string &name = command[0];
-            if (name == "liste") {
-                for (const InstalledApp &app : loadRegistry())
-                    reply.lines.push_back(app.package + '\t' + app.name);
-            } else if ((name == "kur" || name == "kaldir") && command.size() >= 2) {
-                reply.error = authorize(uid, command.size() > 2 ? command[2] : "");
-                if (reply.error.empty())
-                    reply = name == "kur" ? install(command[1]) : remove(command[1]);
-            } else {
-                reply.error = "bilinmeyen komut: " + name;
-            }
-            return reply;
-        });
-    if (!listening) {
+    if (!control.listen(appsSocketPath, epollFd, handleCommand)) {
         fprintf(stderr, "soket açılamadı: %s: %s\n", appsSocketPath, strerror(errno));
         return 1;
     }
@@ -356,7 +827,11 @@ int main()
     for (;;) {
         epoll_event events[16];
         const int count = epoll_wait(epollFd, events, 16, -1);
-        for (int i = 0; i < count; ++i)
-            control.handle(events[i].data.fd);
+        for (int i = 0; i < count; ++i) {
+            if (job.running() && events[i].data.fd == job.fd)
+                readJob();
+            else
+                control.handle(events[i].data.fd);
+        }
     }
 }

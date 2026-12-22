@@ -7,6 +7,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Eklendi
 
+- Paket Merkezi: `.deb` dosyaları pencereden kuruluyor (dosya seçimi, paket bilgisi, şifre, aşama ve yüzde,
+  durdurma, hatada yeniden deneme), kurulu uygulamalar açılıp kaldırılıyor, Debian katmanı kurulup güncelleniyor
+  ve siliniyor ([docs/paket-merkezi.md](docs/paket-merkezi.md)).
 - Vurgu rengi değiştirilebiliyor: varsayılan olarak duvar kağıdından türetiliyor (Bozkır'da hardal, Gece'de
   çivit mavisi), Ayarlar › Görünüm › Vurgu rengi'nden sekiz hazır renkten biri de seçilebiliyor. Renk okunur
   kalsın diye gerekirse açılıp koyulaştırılıyor. Masaüstüne, Ayarlar'a, Terminal'e (istem dahil) ve giriş
@@ -27,6 +30,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Değişti
 
+- `ankaros-apps` kurulum sürerken de cevap veriyor: işi alt süreç yapıyor, durumu `izle` ile yayınlıyor. Sürerken
+  gelen ikinci kurulum beklemek yerine hata alıyor. Kurulumdan önce paket listesi yenileniyor.
 - CI'daki imaj derlemesi artımlı: Buildroot'un çıktısı önbellekte tutulur, yalnızca kabuk, compositor ve
   sistem paketleri yeniden derlenir (her mimari için ~50-60 dakika yerine 10 dakika kadar, tahmin). Buildroot,
   defconfig ya da `external/` değişince her şey yine baştan derlenir. PR'larda imaj yalnızca sistem katmanı
