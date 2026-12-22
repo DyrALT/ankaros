@@ -17,7 +17,7 @@ class Packages : public QObject
     QML_SINGLETON
 
     Q_PROPERTY(bool available READ available NOTIFY changed)
-    // { package, name, layer, version, size (KiB), launchable }
+    // { package, name, layer (başlık), layerId, version, size (KiB), launchable }
     Q_PROPERTY(QVariantList apps READ apps NOTIFY changed)
     // { id, title, installed, count, size (KiB) }
     Q_PROPERTY(QVariantList layers READ layers NOTIFY changed)
@@ -39,12 +39,14 @@ public:
     QVariantMap failure() const { return m_failure; }
     bool pending() const { return m_pending; }
 
-    // Ev klasöründeki ve alt klasörlerindeki .deb dosyaları, yeniden eskiye: { path, name, folder,
-    // size (KiB) }
+    // Ev klasöründeki ve alt klasörlerindeki .deb ve .rpm dosyaları, yeniden eskiye: { path, name,
+    // folder, size (KiB) }
     Q_INVOKABLE QVariantList files() const;
-    // Dosyanın bilgileri: { package, version, maintainer, size (KiB), error }
+    // Dosyanın bilgileri: { package, version, maintainer, size (KiB), layer (katman kimliği), error
+    // }
     Q_INVOKABLE QVariantMap info(const QString &path) const;
-    // kind: kur (target: dosya yolu), kaldir (paket), katman-kur, katman-sil, katman-guncelle
+    // kind: kur (target: dosya yolu), kaldir (katman kimliği/paket), katman-kur,
+    // katman-sil, katman-guncelle (katman kimliği)
     Q_INVOKABLE void start(const QString &kind, const QString &target, const QString &title,
                            const QString &password);
     Q_INVOKABLE void stop();

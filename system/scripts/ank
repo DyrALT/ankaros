@@ -1,11 +1,12 @@
 #!/bin/sh
 # ank: başka sistemlerin uygulamaları için komut satırı (docs/katmanlar.md, karar 0016).
 #
-#   ank kur DOSYA.deb                   paketi kurar, uygulaması başlat panelinde görünür
-#   ank kaldir PAKET                    ank ile kurulan paketi kaldırır
+#   ank kur DOSYA                       .deb ya da .rpm paketini kurar, başlat panelinde görünür
+#   ank kaldir PAKET                    ank ile kurulan paketi kaldırır (iki katmanda da varsa:
+#                                       fedora/PAKET)
 #   ank liste                           ank ile kurulan paketler
 #   ank katman liste                    kurulu katmanlar
-#   ank katman kur debian               Debian katmanını indirip kurar (root)
+#   ank katman kur debian               katmanı indirip kurar (root): debian (.deb), fedora (.rpm)
 #   ank katman sil debian               katmanı ve içine kurulanları siler (root)
 #   ank katman calistir debian -- KOMUT  komutu katmanın içinde çalıştırır (root ise root olarak:
 #                                        ank katman calistir debian -- apt install foot)
@@ -24,7 +25,8 @@ need_root() { [ "$(id -u)" = 0 ] || fail "bu komut root yetkisi ister"; }
 distribution() {
   case "$1" in
     debian) echo "debian/trixie" ;;
-    *) fail "bilinmeyen katman: $1 (bilinenler: debian)" ;;
+    fedora) echo "fedora/45" ;;
+    *) fail "bilinmeyen katman: $1 (bilinenler: debian, fedora)" ;;
   esac
 }
 
@@ -106,7 +108,7 @@ case "${1:-}" in
   kur|kaldir|liste) exec /usr/libexec/ankaros/ank-paket "$@" ;;
 esac
 
-[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 command="$2"
 shift 2
 case "$command" in

@@ -10,12 +10,14 @@ QtObject {
 
     readonly property bool available: true
     property var apps: [
-        { package: "code", name: "Visual Studio Code", layer: "Debian 13", version: "1.151.1", size: 421888, launchable: true },
-        { package: "gimp", name: "GIMP", layer: "Debian 13", version: "3.0.4", size: 141312, launchable: true },
-        { package: "ripgrep", name: "ripgrep", layer: "Debian 13", version: "14.1.1", size: 5120, launchable: false }
+        { package: "code", name: "Visual Studio Code", layer: "Debian 13", layerId: "debian", version: "1.151.1", size: 421888, launchable: true },
+        { package: "gimp", name: "GIMP", layer: "Debian 13", layerId: "debian", version: "3.0.4", size: 141312, launchable: true },
+        { package: "ripgrep", name: "ripgrep", layer: "Debian 13", layerId: "debian", version: "14.1.1", size: 5120, launchable: false },
+        { package: "gimp", name: "GIMP", layer: "Fedora 45", layerId: "fedora", version: "3.0.6-2", size: 150112, launchable: true }
     ]
     property var layers: [
-        { id: "debian", title: "Debian 13", installed: true, count: 3, size: 1363148 }
+        { id: "debian", title: "Debian 13", installed: true, count: 3, size: 1363148 },
+        { id: "fedora", title: "Fedora 45", installed: false, count: 0, size: 0 }
     ]
     property var job: ({})
     property var failure: ({})
@@ -36,17 +38,19 @@ QtObject {
         return [
             { path: "/home/ankaros/İndirilenler/obsidian_1.9.2_arm64.deb", name: "obsidian_1.9.2_arm64.deb", folder: "İndirilenler", size: 100352 },
             { path: "/home/ankaros/İndirilenler/zoom_arm64.deb", name: "zoom_arm64.deb", folder: "İndirilenler", size: 188416 },
+            { path: "/home/ankaros/İndirilenler/kalem-2.4-1.aarch64.rpm", name: "kalem-2.4-1.aarch64.rpm", folder: "İndirilenler", size: 40960 },
             { path: "/home/ankaros/eski_amd64.deb", name: "eski_amd64.deb", folder: "Ev klasörü", size: 2048 }
         ];
     }
 
     function info(path) {
-        const name = path.split("/").pop().split("_")[0];
+        const name = path.split("/").pop().split(/_|-\d/)[0];
         return {
             package: name,
             version: "1.9.2",
             maintainer: "Örnek Yayıncı",
             size: 312000,
+            layer: path.endsWith(".rpm") ? "fedora" : "debian",
             error: name === "eski" ? qsTr("Bu paket amd64 işlemciler için, bu bilgisayar arm64") : ""
         };
     }
@@ -58,7 +62,7 @@ QtObject {
         }
         clearFailure();
         request = { kind: kind, target: target, title: title };
-        job = { kind: kind, name: title, stage: qsTr("İndiriliyor"), percent: 0, step: 1, total: 2, stoppable: true };
+        job = { kind: kind, name: kind === "kur" ? title : target, stage: qsTr("İndiriliyor"), percent: 0, step: 1, total: 2, stoppable: true };
         started();
         timer.start();
     }
@@ -84,9 +88,15 @@ QtObject {
         if (request.title === "zoom")
             failure = Object.assign({ message: qsTr("Paket kurulamadı (ayrıntı: /var/log/ankaros-apps.log)") }, request);
         else if (request.kind === "kaldir")
-            apps = apps.filter(app => app.package !== request.target);
+            apps = apps.filter(app => app.layerId + "/" + app.package !== request.target);
         else if (request.kind === "kur")
-            apps = apps.concat([{ package: request.title, name: request.title, layer: "Debian 13", version: "1.9.2", size: 312000, launchable: false }]);
+            addApp();
+    }
+
+    function addApp() {
+        const layer = layers.find(item => item.id === info(request.target).layer);
+        apps = apps.concat([{ package: request.title, name: request.title, layer: layer.title, layerId: layer.id,
+                              version: "1.9.2", size: 312000, launchable: false }]);
     }
 
     function stop() {

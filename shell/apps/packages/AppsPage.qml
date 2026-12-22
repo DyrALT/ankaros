@@ -131,7 +131,7 @@ Item {
 
                         required property var modelData
                         readonly property bool removing: root.job.kind === "kaldir"
-                                                         && root.job.name === modelData.package
+                                                         && root.job.name === modelData.layerId + "/" + modelData.package
                         readonly property string command: AppCatalog.command(modelData.name)
 
                         Layout.fillWidth: true

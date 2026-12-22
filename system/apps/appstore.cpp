@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
 
 namespace ankaros {
 
@@ -71,14 +72,42 @@ PackageKind packageKind(std::string_view fileName)
     return PackageKind::Unknown;
 }
 
-bool validPackageName(std::string_view name)
+bool validPackageName(std::string_view name, PackageKind kind)
 {
-    if (name.size() < 2 || name.size() > 128 || name.front() == '-' || name.front() == '.' ||
-        name.front() == '+')
+    const bool rpm = kind == PackageKind::Rpm;
+    if (name.size() < (rpm ? 1 : 2) || name.size() > 128 || name.front() == '-' ||
+        name.front() == '.' || name.front() == '+')
         return false;
-    return std::all_of(name.begin(), name.end(), [](char c) {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.';
+    return std::all_of(name.begin(), name.end(), [rpm](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '-' ||
+               c == '.' || (rpm && ((c >= 'A' && c <= 'Z') || c == '_'));
     });
+}
+
+const LayerInfo *layerNamed(std::string_view name)
+{
+    const auto it = std::find_if(std::begin(layers), std::end(layers),
+                                 [&](const LayerInfo &layer) { return layer.name == name; });
+    return it == std::end(layers) ? nullptr : it;
+}
+
+const LayerInfo *layerFor(PackageKind kind)
+{
+    const auto it = std::find_if(std::begin(layers), std::end(layers),
+                                 [&](const LayerInfo &layer) { return layer.kind == kind; });
+    return it == std::end(layers) ? nullptr : it;
+}
+
+void makeNamesUnique(std::vector<InstalledApp> &added, const std::vector<InstalledApp> &installed,
+                     const std::string &layerTitle)
+{
+    for (InstalledApp &app : added) {
+        const bool taken =
+            std::any_of(installed.begin(), installed.end(),
+                        [&](const InstalledApp &other) { return other.name == app.name; });
+        if (!app.name.empty() && taken)
+            app.name += " (" + layerTitle + ")";
+    }
 }
 
 DesktopEntry parseDesktopEntry(std::string_view text)

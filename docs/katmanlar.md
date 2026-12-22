@@ -7,8 +7,9 @@ Başka dağıtımların uygulamaları, o dağıtımın kendi kök dosya sistemin
 ## Komutlar
 
 ```bash
-ank kur ./uygulama.deb                             # paketi kurar, başlat panelinde görünür
+ank kur ./uygulama.deb                             # paketi kurar (.deb ya da .rpm), başlat panelinde görünür
 ank kaldir uygulama                                # ank ile kurulan paketi kaldırır
+ank kaldir fedora/uygulama                         # aynı paket iki katmanda da kuruluysa
 ank liste                                          # ank ile kurulan paketler
 ank katman liste                                   # kurulu katmanlar, sürümleri ve boyutları
 ank katman kur debian                              # Debian 13 katmanını indirir ve kurar (root)
@@ -16,6 +17,14 @@ ank katman calistir debian -- apt install foot     # root: katmana paket kurar
 ank katman calistir debian -- foot                 # kullanıcı: katmandaki uygulamayı açar
 ank katman sil debian                              # katmanı ve içine kurulanları siler (root)
 ```
+
+| Katman | Paketler | Paket yöneticisi | Kurulunca kapladığı yer |
+|---|---|---|---|
+| `debian` (Debian 13) | `.deb` | `apt-get` | yaklaşık 450 MB |
+| `fedora` (Fedora 45) | `.rpm` | `dnf` | yaklaşık 750 MB |
+
+Yeni bir katman için `system/apps/appstore.h`'deki `layers` listesine, `ank`'ın `distribution` işlevine ve Paket
+Merkezi'nin `Format.js`'ine satır eklenir.
 
 ## Paket kurma: `ankaros-apps`
 
@@ -25,9 +34,12 @@ ona `ank-paket` üzerinden bağlanır.
 - **Yetki:** Paket betikleri katmanda root olarak çalışır ve `/dev`, `/proc` paylaşıldığı için bu sistemde tam
   root yetkisi demektir. Bu yüzden kurma ve kaldırma kullanıcının şifresini ister (giriş ekranıyla aynı
   denetim, yanlış denemede 2 saniye bekler). Root'a şifre sorulmaz. `liste` yetki istemez.
-- **Kurulum:** Tür dosya adından anlaşılır, şimdilik yalnızca `.deb`. Katman yoksa indirilir. Paket `/tmp`'ye
-  kopyalanır (katman ankaros'tan bunu görür) ve katmanda `apt-get install` ile kurulur. Bağımlılıklar
-  Debian'ın deposundan gelir, bunun için internet gerekir.
+- **Kurulum:** Tür dosya adından anlaşılır: `.deb` Debian'a, `.rpm` Fedora'ya kurulur. Katman yoksa indirilir.
+  Paket `/tmp`'ye kopyalanır (katman ankaros'tan bunu görür) ve katmanda `apt-get install` ya da `dnf install`
+  ile kurulur. Bağımlılıklar dağıtımın deposundan gelir, bunun için internet gerekir. Dosyadan kurulan paketin
+  imzası denetlenmez (ikisinin de varsayılanı), depodan gelen bağımlılıklarınki denetlenir.
+- **Aynı paket iki katmanda:** İkisi de kurulabilir. Uygulamalar adıyla ayırt edildiği için sonradan kurulanın
+  adına katmanı eklenir ("Foot (Fedora 45)").
 - **Uygulama listesi:** Paketin `/usr/share/applications/*.desktop` dosyaları okunur. `Type=Application` olan,
   gizli olmayan ve terminalde çalışmayanlar `/var/lib/ankaros/uygulamalar.json`'a yazılır. Başlat paneli
   dosyayı izler, oturumu yeniden başlatmak gerekmez. Kayıt `kurulu.tsv`'dedir.
@@ -42,10 +54,10 @@ ona `ank-paket` üzerinden bağlanır.
   `icon` yoktur, simgeleri paket yeniden kurulunca gelir. Güvenlik ayrıntıları: yolda NUL ve kontrol
   karakteri reddedilir, `.desktop` dosyaları da aynı güvenli açıcıyla (en çok 64 KiB) okunur, SVG'de DTD,
   varlık tanımı ve `#` ile başlamayan başvurular, PNG'de 1024x1024'ten büyük boyut reddedilir.
-- Paket betikleri soru soramaz (`DEBIAN_FRONTEND=noninteractive`), varsayılan cevap kullanılır. Yarıda kalmış bir
-  kurulum varsa önce o tamamlanır (`dpkg --configure -a`).
-- Kurulumdan önce paket listesi yenilenir (`apt-get update`) ve bağımlılıklar indirilir, kurma ayrı bir
-  adımdır. Değişmiş ayar dosyalarında kullanıcınınki korunur.
+- Debian'da paket betikleri soru soramaz (`DEBIAN_FRONTEND=noninteractive`), varsayılan cevap kullanılır. Yarıda
+  kalmış bir kurulum varsa önce o tamamlanır (`dpkg --configure -a`). rpm betikleri zaten soru sormaz.
+- Önce bağımlılıklar indirilir, kurma ayrı bir adımdır. Debian'da öncesinde paket listesi yenilenir
+  (`apt-get update`), `dnf` bunu gerektiğinde kendisi yapar. Değişmiş ayar dosyalarında kullanıcınınki korunur.
 - İşi servisin bir alt süreci yapar, aynı anda tek iş çalışır. Sürerken gelen `kur` ve `kaldir` istekleri
   "Başka bir işlem sürüyor" hatası alır, `liste` çalışır. Ayrıntılı çıktı `/var/log/ankaros-apps.log`'dadır.
 
@@ -57,23 +69,26 @@ Protokol diğer servislerle aynıdır (`system/common/protocol.h`): alanlar sekm
 | Komut | Görevi |
 |---|---|
 | `liste` | Kurulu paketler |
-| `kur <dosya> <şifre>`, `kaldir <paket> <şifre>` | Cevap iş bitince gelir |
+| `kur <dosya> <şifre>`, `kaldir <paket> <şifre>` | Cevap iş bitince gelir. Paket `katman/paket` biçiminde de olabilir |
 | `katman-kur`, `katman-guncelle`, `katman-sil` `<ad> <şifre>` | Cevap iş bitince gelir |
 | `durdur` | Süren işi durdurur. İşi başlatan kullanıcı ya da root, yalnızca indirme aşamalarında |
 | `izle` | Durumu gönderir, bağlantı açık kalır, her değişiklikte yenisini gönderir |
 
 `izle` satırları: `katman <ad> <başlık> <kurulu> <paket sayısı> <KiB>`,
-`uygulama <paket> <ad> <katman> <sürüm> <KiB> <açılabilir>` ve iş sürerken
+`uygulama <paket> <ad> <katman başlığı> <sürüm> <KiB> <açılabilir> <katman>` ve iş sürerken
 `is <komut> <ad> <aşama> <yüzde> <adım> <toplam> <durdurulabilir>` (yüzde bilinmiyorsa -1, aşamalar
 henüz belli değilse adım ve toplam 0).
 
 ## Kurulum
 
-- Kaynak linuxcontainers.org'un hazır kök dosya sistemleridir: `images/debian/trixie/arm64/default/<yapım>/`.
+- Kaynak linuxcontainers.org'un hazır kök dosya sistemleridir: `images/<debian/trixie ya da
+  fedora/45>/arm64/default/<yapım>/`.
   En yeni yapım seçilir. `rootfs.tar.xz`'in SHA-256 özeti aynı klasördeki `SHA256SUMS` ile denetlenir, ikisi
   de HTTPS üzerinden gelir. Özet tutmazsa katman kurulmaz.
 - Başka bir kaynak `ANK_KAYNAK` ortam değişkeniyle verilebilir (ör. testte yerel bir HTTP sunucusu).
-- Debian katmanı açılınca yaklaşık 450 MB.
+- Fedora paketleri bazı dosyalara yetki (capability) verir. Bunun için çekirdekte `CONFIG_EXT4_FS_SECURITY`
+  açıktır, yoksa bu paketler kurulamaz. Veri diski `nosuid` bağlanır: katmandaki setuid ve yetkili dosyalar
+  ankaros'ta ayrıcalık kazandırmaz. Ayrı veri diski yoksa bu koruma da yoktur.
 
 ## Çalıştırma: `ankaros-katman`
 
@@ -82,7 +97,7 @@ henüz belli değilse adım ve toplam 0).
 - **Kullanıcı olarak:** Yeni bir kullanıcı ad alanı ve bağlama ad alanı açılır (`CONFIG_USER_NS`, çekirdek
   yapılandırma parçası `external/board/qemu/linux.fragment`). Kullanıcı kendi kimliğiyle kalır,
   root yetkisi gerekmez, setuid program yoktur. Katmanın root'a ait dosyaları `nobody` görünür.
-- **Root olarak:** Yalnızca bağlama ad alanı açılır. `apt` gibi paket yöneticileri böyle çalışır.
+- **Root olarak:** Yalnızca bağlama ad alanı açılır. `apt` ve `dnf` gibi paket yöneticileri böyle çalışır.
 - Katmanda `/run` ve `/home` boş birer tmpfs'tir. ankaros'tan paylaşılanlar (`layer.h`, `sharedPaths`):
   - `/dev`, `/proc`, `/sys`, `/tmp`
   - `/etc/resolv.conf` (ad çözümü)
@@ -98,6 +113,8 @@ henüz belli değilse adım ve toplam 0).
 | Uygulama | Sonuç |
 |---|---|
 | VS Code 1.151.1 (arm64 `.deb`, 2026-12-22, QEMU) | `ank kur` ile kuruluyor, başlat panelinde simgesiyle görünüyor, açılıyor. Türkçe harfler yazılıyor. Hem Wayland hem XWayland ile çalışıyor. |
+| VS Code 1.151.1 (arm64 `.rpm`, 2026-12-22, QEMU) | Fedora katmanına `ank kur` ve Paket Merkezi ile kuruluyor, açılıyor. |
+| foot (Debian 1.21, Fedora 1.28, 2026-12-22, QEMU) | İki katmana birlikte kuruluyor, ayrı ayrı kaldırılıyor. |
 
 Oturum `XDG_SESSION_TYPE=wayland` verdiği için Electron uygulamaları Wayland'i seçer. XWayland istenirse
 `--ozone-platform=x11`. Kendi başlık çubuğunu çizen uygulamalarda küçült ve büyüt düğmeleri,

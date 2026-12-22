@@ -2,6 +2,7 @@
 // terminalden okur, ank kabuk betiği olduğu için Unix soketine kendisi bağlanamaz.
 #include "protocol.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
@@ -45,7 +46,7 @@ std::string readPassword()
 
 int usage()
 {
-    fputs("Kullanım: ank kur DOSYA.deb | ank kaldir PAKET | ank liste\n", stderr);
+    fputs("Kullanım: ank kur DOSYA.deb|DOSYA.rpm | ank kaldir PAKET | ank liste\n", stderr);
     return 2;
 }
 
@@ -95,15 +96,22 @@ int main(int argc, char *argv[])
         return 1;
     }
     for (const std::string &line : lines) {
-        const size_t tab = line.find('\t');
-        const std::string package = line.substr(0, tab);
-        const std::string app = tab == std::string::npos ? "" : line.substr(tab + 1);
+        // paket, uygulama adı (boş olabilir) ve listede katman
+        std::string fields[3];
+        size_t start = 0;
+        for (std::string &field : fields) {
+            const size_t tab = std::min(line.find('\t', start), line.size());
+            field = line.substr(start, tab - start);
+            start = std::min(tab + 1, line.size());
+        }
+        const std::string &package = fields[0];
+        const std::string &app = fields[1];
         if (name == "kur")
             printf("Kuruldu: %s\n", app.empty()
                                         ? (package + " (başlat panelinde uygulaması yok)").c_str()
                                         : app.c_str());
         else
-            printf("%s  %s\n", package.c_str(), app.c_str());
+            printf("%s  %s  (%s)\n", package.c_str(), app.c_str(), fields[2].c_str());
     }
     if (name == "liste" && lines.empty())
         puts("ank ile kurulmuş paket yok.");

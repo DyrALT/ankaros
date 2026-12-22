@@ -21,8 +21,24 @@ enum class PackageKind
 // Paket türü dosyanın adından anlaşılır
 PackageKind packageKind(std::string_view fileName);
 
-// Debian paket adı kuralı: küçük harf, rakam, + - . ve en az iki karakter
-bool validPackageName(std::string_view name);
+// Paket adı kuralı. Debian: küçük harf, rakam, + - . ve en az iki karakter. Fedora'da büyük harf ve
+// _ da olabilir, tek karakter de. Ad komut satırına verildiği için - ile başlayamaz.
+bool validPackageName(std::string_view name, PackageKind kind);
+
+// Paketlerin kurulduğu katmanlar (karar 0016)
+struct LayerInfo
+{
+    const char *name;
+    const char *title;
+    PackageKind kind; // katmana kurulan paket türü
+};
+inline constexpr LayerInfo layers[] = {
+    {"debian", "Debian 13", PackageKind::Deb},
+    {"fedora", "Fedora 45", PackageKind::Rpm},
+};
+// Bulunamazsa nullptr
+const LayerInfo *layerNamed(std::string_view name);
+const LayerInfo *layerFor(PackageKind kind);
 
 // Bir .desktop dosyasının [Desktop Entry] bölümü
 struct DesktopEntry
@@ -57,6 +73,11 @@ struct InstalledApp
 // değil, gizli ya da terminalde çalışan) name boş kalır.
 InstalledApp makeInstalledApp(const std::string &package, const std::string &layer,
                               const std::string &desktopId, const DesktopEntry &entry);
+
+// Uygulamalar adıyla ayırt edilir: başka bir katmandan aynı adlı uygulama kuruluysa yenisinin adına
+// katmanı eklenir ("Visual Studio Code (Fedora 45)")
+void makeNamesUnique(std::vector<InstalledApp> &added, const std::vector<InstalledApp> &installed,
+                     const std::string &layerTitle);
 
 // Simge klasöründeki bir dosyanın adı olabilir mi: tek bileşen, "/" ve kontrol karakteri yok,
 // "." ya da ".." değil

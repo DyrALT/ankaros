@@ -23,7 +23,8 @@ yazar ve kullanıcının kurduğu her şey silinir.
 
 Kurulan uygulamalar ve katmanlar ikinci bir diskte, **veri diskinde** tutulur:
 
-- Etiketi `ankaros-veri`, dosya sistemi ext4. `/var/lib/ankaros` olarak bağlanır.
+- Etiketi `ankaros-veri`, dosya sistemi ext4. `/var/lib/ankaros` olarak `nosuid,nodev`
+  seçenekleriyle bağlanır: katmanlardaki setuid dosyalar ankaros'ta root yetkisi kazandırmaz.
 - Açılışta `veri` servisi diski bulur. Diskte hiçbir dosya sistemi yoksa (yeni, boş disk) biçimlendirir.
   Başka bir dosya sistemi ya da başka bir etiket varsa **dokunmaz**, günlüğe yazar.
 - Veri diski yoksa sistem yine açılır, `/var/lib/ankaros` kök dosya sisteminde kalır (CI, eski sanal
