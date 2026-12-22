@@ -31,6 +31,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             debpackage.cpp
             packages.h
             packages.cpp
+            rpmpackage.h
+            rpmpackage.cpp
     )
 else()
     set_source_files_properties(Session.qml Network.qml SystemInfo.qml Battery.qml Audio.qml Packages.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)

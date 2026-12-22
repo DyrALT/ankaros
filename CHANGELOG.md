@@ -7,6 +7,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Eklendi
 
+- `.rpm` paketleri: `ank kur` ve Paket Merkezi bunları Fedora 45 katmanına kuruyor, katman ilk pakette
+  indiriliyor. Aynı paket iki katmanda da kurulu olabiliyor ([docs/katmanlar.md](docs/katmanlar.md)).
 - Paket Merkezi: `.deb` dosyaları pencereden kuruluyor (dosya seçimi, paket bilgisi, şifre, aşama ve yüzde,
   durdurma, hatada yeniden deneme), kurulu uygulamalar açılıp kaldırılıyor, Debian katmanı kurulup güncelleniyor
   ve siliniyor ([docs/paket-merkezi.md](docs/paket-merkezi.md)).
@@ -42,6 +44,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- Veri diski `nosuid,nodev` bağlanıyor: katmanlardaki setuid dosyalar ankaros'ta root yetkisi kazandıramıyor
+  ([karar 0017](docs/kararlar/0017-veri-diski.md)).
 - VS Code ve diğer Electron uygulamaları katmanda açılıyor. `ankaros-katman` katmana `chroot` yerine
   `pivot_root` ile geçiyor, uygulamalar kendi sandbox'larını kurabiliyor.
 - `ank kur` soru soran paketlerde (ör. VS Code) sonsuza kadar beklemiyor, yarıda kalmış kurulumu tamamlıyor.

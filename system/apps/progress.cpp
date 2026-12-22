@@ -65,12 +65,46 @@ std::optional<int> aptPercent(std::string_view line)
     return std::nullopt;
 }
 
+std::optional<int> dnfPercent(std::string_view line)
+{
+    if (line.empty() || line.front() != '[')
+        return std::nullopt;
+    const size_t slash = line.find('/');
+    const size_t end = line.find(']');
+    if (slash == std::string_view::npos || end == std::string_view::npos || slash > end)
+        return std::nullopt;
+    const auto number = [](std::string_view text) {
+        while (!text.empty() && text.front() == ' ')
+            text.remove_prefix(1);
+        int value = text.empty() ? -1 : 0;
+        for (const char c : text) {
+            if (c < '0' || c > '9' || value > 100000)
+                return -1;
+            value = value * 10 + (c - '0');
+        }
+        return value;
+    };
+    const int done = number(line.substr(1, slash - 1));
+    const int total = number(line.substr(slash + 1, end - slash - 1));
+    if (done < 0 || total <= 0 || done > total)
+        return std::nullopt;
+    return static_cast<int>(static_cast<long long>(done) * 100 / total);
+}
+
 std::string shortPackageName(std::string_view path)
 {
     const size_t slash = path.rfind('/');
     if (slash != std::string_view::npos)
         path.remove_prefix(slash + 1);
-    std::string name(path.substr(0, path.find('_')));
+    if (path.ends_with(".rpm")) {
+        // ad-sürüm-yayın.mimari.rpm: ad da - içerebilir, sondan iki bölüm atılır
+        path.remove_suffix(4);
+        for (int i = 0; i < 2 && path.rfind('-') != std::string_view::npos; ++i)
+            path = path.substr(0, path.rfind('-'));
+    } else {
+        path = path.substr(0, path.find('_'));
+    }
+    std::string name(path);
     if (name.size() > 4 && name.ends_with(".deb"))
         name.resize(name.size() - 4);
     for (char &c : name) {

@@ -19,3 +19,6 @@ CONFIG_SND_PCI=y
 CONFIG_SND_HDA_INTEL=y
 CONFIG_SND_HDA_GENERIC=y
 CONFIG_SND_VIRTIO=y
+# Fedora paketleri bazı dosyalara yetki (capability) verir (ör. gstreamer1), bu öznitelik ext4'te
+# saklanamazsa kurulum başarısız olur. Veri diski nosuid bağlandığı için yetkiler etkisizdir.
+CONFIG_EXT4_FS_SECURITY=y

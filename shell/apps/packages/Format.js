@@ -20,7 +20,7 @@ function shortError(message) {
     return (message ?? "").replace(/ \(ayrıntı: .*\)$/, "");
 }
 
-// Debian sürümünün okunur kısmı: "2:1.151.1-1797642995" -> "1.151.1"
+// Debian ve Fedora sürümünün okunur kısmı: "2:1.151.1-1797642995" -> "1.151.1"
 function version(text) {
     return (text ?? "").replace(/^\d+:/, "").replace(/-[^-]*$/, "");
 }
@@ -28,4 +28,16 @@ function version(text) {
 // Kaçıncı aşamada: "2/4". Aşamalar henüz belli değilse boş.
 function step(job) {
     return job.total > 0 ? job.step + "/" + job.total : "";
+}
+
+// Katmanın kurulunca kapladığı yer (MB), onay penceresinde gösterilir
+const layerSizes = { debian: 450, fedora: 750 };
+
+function layerSize(id) {
+    return layerSizes[id] ? layerSizes[id] + " MB" : "";
+}
+
+// Katmanın kurduğu dosya türü
+function layerFiles(id) {
+    return id === "fedora" ? ".rpm" : ".deb";
 }

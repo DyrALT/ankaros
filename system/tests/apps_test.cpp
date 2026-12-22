@@ -20,13 +20,13 @@ static void recognizesPackages()
     CHECK(packageKind("belge.pdf") == PackageKind::Unknown);
     CHECK(packageKind("deb") == PackageKind::Unknown);
 
-    CHECK(validPackageName("foot"));
-    CHECK(validPackageName("libstdc++6"));
-    CHECK(!validPackageName("a"));
-    CHECK(!validPackageName("-x"));
-    CHECK(!validPackageName("Foot"));
-    CHECK(!validPackageName("../etc"));
-    CHECK(!validPackageName("a b"));
+    CHECK(validPackageName("foot", PackageKind::Deb));
+    CHECK(validPackageName("libstdc++6", PackageKind::Deb));
+    CHECK(!validPackageName("a", PackageKind::Deb));
+    CHECK(!validPackageName("-x", PackageKind::Deb));
+    CHECK(!validPackageName("Foot", PackageKind::Deb));
+    CHECK(!validPackageName("../etc", PackageKind::Deb));
+    CHECK(!validPackageName("a b", PackageKind::Deb));
 }
 
 static void readsDesktopFiles()
@@ -286,8 +286,50 @@ static void namesIconFiles()
     CHECK(parseDesktopEntry(std::string("[Desktop Entry]\nIcon=/..\0a/x.png\n", 33)).icon.empty());
 }
 
+void knowsLayers()
+{
+    CHECK_EQ(std::string(layerFor(PackageKind::Deb)->name), "debian");
+    CHECK_EQ(std::string(layerFor(PackageKind::Rpm)->name), "fedora");
+    CHECK(!layerFor(PackageKind::AppImage));
+    CHECK(layerNamed("fedora")->kind == PackageKind::Rpm);
+    CHECK(!layerNamed("arch"));
+    CHECK(!layerNamed(""));
+
+    CHECK(validPackageName("NetworkManager", PackageKind::Rpm));
+    CHECK(validPackageName("python3-a_b", PackageKind::Rpm));
+    CHECK(validPackageName("R", PackageKind::Rpm));
+    CHECK(!validPackageName("NetworkManager", PackageKind::Deb));
+    CHECK(!validPackageName("--root=x", PackageKind::Rpm));
+    CHECK(!validPackageName("a/b", PackageKind::Rpm));
+    CHECK(!validPackageName("a b", PackageKind::Rpm));
+    CHECK(!validPackageName("", PackageKind::Rpm));
+
+    const std::vector<InstalledApp> installed = {{"code", "debian", "VS Code", "x", {}, ""},
+                                                 {"rg", "debian", "", "", {}, ""}};
+    std::vector<InstalledApp> added = {{"code", "fedora", "VS Code", "y", {}, ""},
+                                       {"foot", "fedora", "Foot", "z", {}, ""},
+                                       {"jq", "fedora", "", "", {}, ""}};
+    makeNamesUnique(added, installed, "Fedora 45");
+    CHECK_EQ(added[0].name, "VS Code (Fedora 45)");
+    CHECK_EQ(added[1].name, "Foot");
+    CHECK_EQ(added[2].name, "");
+}
+
 void readsProgress()
 {
+    CHECK_EQ(dnfPercent("[ 63/104] ilbc-0:3.0.4-21.fc45  100% | 99.5 KiB/s").value_or(-1), 60);
+    CHECK_EQ(dnfPercent("[104/104] Toplam 100% |").value_or(-1), 100);
+    CHECK(!dnfPercent("[5/0] x"));
+    CHECK(!dnfPercent("[9/3] x"));
+    CHECK(!dnfPercent("[a/b] x"));
+    CHECK(!dnfPercent("[/] x"));
+    CHECK(!dnfPercent("[99999999999999/99999999999999] x"));
+    CHECK(!dnfPercent("Tamamlandı!"));
+    CHECK_EQ(shortPackageName("/a/code-1.151.1-1797.el8.aarch64.rpm"), std::string("code"));
+    CHECK_EQ(shortPackageName("/a/google-chrome-stable-1.2-1.aarch64.rpm"),
+             std::string("google-chrome-stable"));
+    CHECK_EQ(shortPackageName("/a/zoom.rpm"), std::string("zoom"));
+
     CHECK_EQ(curlPercent("#######              45.2%").value_or(-1), 45);
     CHECK_EQ(curlPercent("######################## 100.0%").value_or(-1), 100);
     CHECK_EQ(curlPercent("  0.0%").value_or(-1), 0);
@@ -311,6 +353,7 @@ void readsProgress()
 
 int main()
 {
+    knowsLayers();
     readsProgress();
     recognizesPackages();
     readsDesktopFiles();

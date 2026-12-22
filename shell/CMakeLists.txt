@@ -58,6 +58,12 @@ if(ANKAROS_SHELL_TESTS)
     target_include_directories(debpackage_test PRIVATE qml/Ankaros/System)
     target_link_libraries(debpackage_test PRIVATE Qt6::Core)
     add_test(NAME debpackage_test COMMAND debpackage_test)
+    # .rpm başlığının okunması (Paket Merkezi)
+    add_executable(rpmpackage_test qml/Ankaros/System/rpmpackage_test.cpp
+        qml/Ankaros/System/rpmpackage.cpp)
+    target_include_directories(rpmpackage_test PRIVATE qml/Ankaros/System)
+    target_link_libraries(rpmpackage_test PRIVATE Qt6::Core)
+    add_test(NAME rpmpackage_test COMMAND rpmpackage_test)
     # Vurgu renginin hesabı (karar 0020)
     add_executable(accentcolor_test qml/Ankaros/UI/accentcolor_test.cpp
         qml/Ankaros/UI/accentcolor.cpp)

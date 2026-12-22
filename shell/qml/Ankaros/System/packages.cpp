@@ -1,6 +1,7 @@
 #include "packages.h"
 
 #include "debpackage.h"
+#include "rpmpackage.h"
 #include "socketrequest.h"
 
 #include <QDateTime>
@@ -82,6 +83,61 @@ QString debianArchitecture()
 {
     const QString architecture = QSysInfo::currentCpuArchitecture();
     return architecture == QLatin1String("x86_64") ? QStringLiteral("amd64") : architecture;
+}
+
+QString rpmArchitecture()
+{
+    const QString architecture = QSysInfo::currentCpuArchitecture();
+    return architecture == QLatin1String("arm64") ? QStringLiteral("aarch64") : architecture;
+}
+
+bool isRpm(const QString &path)
+{
+    return path.endsWith(QLatin1String(".rpm"), Qt::CaseInsensitive);
+}
+
+// Onay penceresinin bilgileri. any: her işlemcide çalışan paketlerin mimari adı.
+QVariantMap packageInfo(const QString &path, const QString &layer, const QString &package,
+                        const QString &version, const QString &maintainer, qint64 size,
+                        const QString &architecture, const QString &any, const QString &expected)
+{
+    QString error;
+    if (!architecture.isEmpty() && architecture != any && architecture != expected)
+        error = QObject::tr("Bu paket %1 işlemciler için, bu bilgisayar %2")
+                    .arg(architecture, expected);
+    return {
+        // Okunamayan paket yine denenebilir (ör. zstd'li paket, katman kurulu değil)
+        {QStringLiteral("package"), package.isEmpty() ? QFileInfo(path).fileName() : package},
+        {QStringLiteral("version"), version},
+        // "Ad <adres>" biçiminden yalnızca ad
+        {QStringLiteral("maintainer"), maintainer.section(QLatin1Char('<'), 0, 0).trimmed()},
+        {QStringLiteral("size"), size},
+        {QStringLiteral("layer"), layer},
+        {QStringLiteral("error"), error},
+    };
+}
+
+QVariantMap debInfo(const QString &path)
+{
+    const QHash<QString, QString> fields = DebPackage::parseControl(readControl(path));
+    return packageInfo(
+        path, QStringLiteral("debian"), fields.value(QStringLiteral("Package")),
+        fields.value(QStringLiteral("Version")), fields.value(QStringLiteral("Maintainer")),
+        fields.value(QStringLiteral("Installed-Size")).toLongLong(),
+        fields.value(QStringLiteral("Architecture")), QStringLiteral("all"), debianArchitecture());
+}
+
+QVariantMap rpmInfo(const QString &path)
+{
+    RpmPackage::Info info;
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly))
+        info = RpmPackage::read(file);
+    const QString version =
+        info.release.isEmpty() ? info.version : info.version + QLatin1Char('-') + info.release;
+    return packageInfo(path, QStringLiteral("fedora"), info.name, version, info.vendor,
+                       info.size / 1024, info.architecture, QStringLiteral("noarch"),
+                       rpmArchitecture());
 }
 
 } // namespace
@@ -175,6 +231,7 @@ void Packages::apply(const QString &block)
                 QVariantMap{{QStringLiteral("package"), fields.value(1)},
                             {QStringLiteral("name"), fields.value(2)},
                             {QStringLiteral("layer"), fields.value(3)},
+                            {QStringLiteral("layerId"), fields.value(7)},
                             {QStringLiteral("version"), fields.value(4)},
                             {QStringLiteral("size"), fields.value(5).toLongLong()},
                             {QStringLiteral("launchable"), fields.value(6) == QLatin1String("1")}});
@@ -222,7 +279,7 @@ QVariantList Packages::files() const
 {
     const QDir home = QDir::home();
     QFileInfoList found;
-    const QStringList filter = {QStringLiteral("*.deb")};
+    const QStringList filter = {QStringLiteral("*.deb"), QStringLiteral("*.rpm")};
     found += home.entryInfoList(filter, QDir::Files | QDir::Readable);
     for (const QString &folder : home.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
         found += QDir(home.filePath(folder)).entryInfoList(filter, QDir::Files | QDir::Readable);
@@ -242,27 +299,7 @@ QVariantList Packages::files() const
 
 QVariantMap Packages::info(const QString &path) const
 {
-    const QHash<QString, QString> fields = DebPackage::parseControl(readControl(path));
-    QVariantMap info;
-    const QString package = fields.value(QStringLiteral("Package"));
-    // Okunamayan paket yine denenebilir (ör. zstd'li paket, katman kurulu değil)
-    info.insert(QStringLiteral("package"),
-                package.isEmpty() ? QFileInfo(path).fileName() : package);
-    info.insert(QStringLiteral("version"), fields.value(QStringLiteral("Version")));
-    // "Ad <adres>" biçiminden yalnızca ad
-    info.insert(
-        QStringLiteral("maintainer"),
-        fields.value(QStringLiteral("Maintainer")).section(QLatin1Char('<'), 0, 0).trimmed());
-    info.insert(QStringLiteral("size"),
-                fields.value(QStringLiteral("Installed-Size")).toLongLong());
-    const QString architecture = fields.value(QStringLiteral("Architecture"));
-    QString error;
-    if (!architecture.isEmpty() && architecture != QLatin1String("all") &&
-        architecture != debianArchitecture())
-        error = tr("Bu paket %1 işlemciler için, bu bilgisayar %2")
-                    .arg(architecture, debianArchitecture());
-    info.insert(QStringLiteral("error"), error);
-    return info;
+    return isRpm(path) ? rpmInfo(path) : debInfo(path);
 }
 
 void Packages::start(const QString &kind, const QString &target, const QString &title,

@@ -35,10 +35,11 @@ e2fsck -p "$device" >/dev/null 2>&1
 # 0: sorun yok, 1: düzeltildi. Daha büyükse elle onarım gerekir, salt okunur bağlanır.
 status=$?
 mkdir -p "$MOUNTPOINT"
+# nosuid: katmanlardaki setuid ve yetkili (capability) dosyalar ankaros'ta ayrıcalık kazandırmasın
 if [ "$status" -le 1 ]; then
-  mount -t ext4 -o noatime "$device" "$MOUNTPOINT" || { log "bağlanamadı: $device"; exit 1; }
+  mount -t ext4 -o noatime,nosuid,nodev "$device" "$MOUNTPOINT" || { log "bağlanamadı: $device"; exit 1; }
 else
   log "$device üzerinde onarılamayan hatalar var (e2fsck $status), salt okunur bağlanıyor"
-  mount -t ext4 -o ro "$device" "$MOUNTPOINT" || exit 1
+  mount -t ext4 -o ro,nosuid,nodev "$device" "$MOUNTPOINT" || exit 1
 fi
 log "$device -> $MOUNTPOINT"

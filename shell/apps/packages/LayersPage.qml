@@ -53,7 +53,7 @@ Item {
                     : failed ? Format.shortError(Packages.failure.message)
                     : modelData.installed
                         ? Format.join([qsTr("%1 uygulama").arg(modelData.count), Format.size(modelData.size)])
-                        : qsTr(".deb paketleri için")
+                        : qsTr("%1 paketleri için").arg(Format.layerFiles(modelData.id))
                 progress: active ? root.job.percent : -2
                 progressLabel: active ? Format.join([root.job.percent >= 0 ? "%" + root.job.percent : "",
                                                      Format.step(root.job)]) : ""
@@ -61,7 +61,7 @@ Item {
                     width: 48
                     height: 48
                     radius: 12
-                    color: "#b3204a"
+                    color: row.modelData.id === "fedora" ? "#3c5a99" : "#b3204a"
 
                     Label {
                         anchors.centerIn: parent

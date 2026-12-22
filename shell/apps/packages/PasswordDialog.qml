@@ -15,13 +15,14 @@ ModalDialog {
     property string target
     property string name
     property string acceptText
-    // Kurulumda paketin bilgileri: { package, version, maintainer, size, error }
+    // Kurulumda paketin bilgileri: { package, version, maintainer, size, layer, error }
     property var details: null
     property string note
     property string message
 
     readonly property bool blocked: (details?.error ?? "").length > 0
-    readonly property var debianLayer: Packages.layers.length > 0 ? Packages.layers[0] : null
+    // Paketin kurulacağı katman
+    readonly property var packageLayer: Packages.layers.find(item => item.id === details?.layer) ?? null
 
     function begin(newKind: string, newTarget: string, newName: string) {
         kind = newKind;
@@ -46,7 +47,7 @@ ModalDialog {
         title = qsTr("%1 kaldırılsın mı?").arg(app.name);
         note = "";
         acceptText = qsTr("Kaldır");
-        begin("kaldir", app.package, app.name);
+        begin("kaldir", app.layerId + "/" + app.package, app.name);
     }
 
     function layerAction(newKind: string, newLayer: var) {
@@ -68,10 +69,12 @@ ModalDialog {
 
     // Başarısız işi yeniden dener
     function retry(failure: var) {
-        if (failure.kind === "kur")
+        if (failure.kind === "kur") {
             install(failure.target);
-        else
-            remove({ package: failure.target, name: failure.title });
+        } else {
+            const [layerId, name] = failure.target.split("/");
+            remove({ layerId: layerId, package: name, name: failure.title });
+        }
     }
 
     function accept() {
@@ -153,8 +156,10 @@ ModalDialog {
         InfoRow {
             label: qsTr("Katman")
             info: qsTr("Uygulama bu dağıtımın dosyalarıyla çalışır. Kurulu değilse önce o indirilir.")
-            value: !root.debianLayer ? "" : root.debianLayer.installed ? root.debianLayer.title
-                                                           : qsTr("%1, kurulacak (450 MB)").arg(root.debianLayer.title)
+            value: !root.packageLayer ? "" : root.packageLayer.installed ? root.packageLayer.title
+                                                           : qsTr("%1, kurulacak (%2)")
+                                                                 .arg(root.packageLayer.title)
+                                                                 .arg(Format.layerSize(root.packageLayer.id))
         }
     }
 
