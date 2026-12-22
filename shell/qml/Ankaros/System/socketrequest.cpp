@@ -14,10 +14,6 @@ Q_LOGGING_CATEGORY(lcSocket, "ankaros.socket")
 
 namespace SocketRequest {
 
-namespace {
-constexpr int requestTimeout = 10000;
-} // namespace
-
 QString parse(const QByteArray &response, QStringList &lines)
 {
     lines = QString::fromUtf8(response).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
@@ -28,7 +24,8 @@ QString parse(const QByteArray &response, QStringList &lines)
                                                    : QStringLiteral("Cevap alınamadı");
 }
 
-void send(QObject *context, const char *socketPath, const QStringList &command, Reply reply)
+void send(QObject *context, const char *socketPath, const QStringList &command, Reply reply,
+          int timeout)
 {
     // Alanlar sekmeyle, komut satır sonuyla biter, sunucu tarafında NUL de kabul edilmez: böyle bir
     // alan komutu sessizce bozar. Hiçbir komut yolu bunu göndermez (markBoot dahil).
@@ -90,7 +87,9 @@ void send(QObject *context, const char *socketPath, const QStringList &command, 
             return;
         }
     });
-    QTimer::singleShot(requestTimeout, notifier, [notifier, finish] {
+    if (timeout == noTimeout)
+        return;
+    QTimer::singleShot(timeout, notifier, [notifier, finish] {
         if (notifier->isEnabled())
             finish(QStringLiteral("Cevap gelmedi"));
     });

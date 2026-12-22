@@ -70,6 +70,10 @@ jobs:
             xvfb-run -a build/shell/apps/settings/ankaros-settings --page $page \
               --screenshot "duman-testi/ayarlar_$page.png"
           done
+          for page in apps layers; do
+            xvfb-run -a build/shell/apps/packages/ankaros-packages --page $page \
+              --screenshot "duman-testi/paketler_$page.png"
+          done
           xvfb-run -a build/shell/apps/terminal/ankaros-terminal --screenshot duman-testi/terminal.png
       - name: Duman testinin ekran görüntüleri
         if: ${{ !cancelled() }}

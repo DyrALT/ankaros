@@ -1,0 +1,44 @@
+// Paket Merkezi (docs/paket-merkezi.md): .deb dosyalarını kurar, kurulu uygulamaları ve katmanları
+// yönetir. İşi ankaros-apps servisi yapar, bu uygulama kullanıcının yetkisiyle çalışır.
+//
+//   ankaros-packages                 Uygulamalar sayfasıyla açılır
+//   ankaros-packages --page layers   Katmanlar sayfasıyla
+//   ankaros-packages --screenshot d  açılıştan kısa süre sonra pencerenin görüntüsünü kaydedip
+//   çıkar (CI). --dialog pick|install|remove ile bir iletişim penceresi de açılır
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QtQml/QQmlExtensionPlugin>
+
+#ifdef ANKAROS_SHELL_STATIC
+// Mac'te modüller statik kütüphanedir, eklentileri elle kaydedilir.
+Q_IMPORT_QML_PLUGIN(Ankaros_UIPlugin)
+Q_IMPORT_QML_PLUGIN(Ankaros_SystemPlugin)
+#endif
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName(QStringLiteral("ankaros-packages"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Paket Merkezi"));
+    // Wayland app_id: compositor pencereyi bununla uygulamaya bağlar (apps.json)
+    QGuiApplication::setDesktopFileName(QStringLiteral("org.ankaros.packages"));
+
+    const QStringList arguments = QCoreApplication::arguments();
+    const auto option = [&](const char *name, const QString &fallback = {}) {
+        const qsizetype index = arguments.indexOf(QLatin1String(name));
+        return index >= 0 ? arguments.value(index + 1) : fallback;
+    };
+
+    QQmlApplicationEngine engine;
+    QObject::connect(
+        &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
+        [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.setInitialProperties({
+        {QStringLiteral("page"), option("--page", QStringLiteral("apps"))},
+        {QStringLiteral("dialog"), option("--dialog")},
+        {QStringLiteral("screenshot"), option("--screenshot")},
+    });
+    engine.loadFromModule("Ankaros.Apps.Packages", "Main");
+
+    return QGuiApplication::exec();
+}

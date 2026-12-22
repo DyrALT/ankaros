@@ -20,6 +20,10 @@
         { "name": "Hesap Makinesi" },
         { "name": "Sistem İzleyici" },
         { "name": "Notlar" },
-        { "name": "Paket Merkezi" }
+        {
+            "name": "Paket Merkezi",
+            "command": "ankaros-packages",
+            "appIds": ["org.ankaros.packages", "ankaros-packages"]
+        }
     ]
 }
