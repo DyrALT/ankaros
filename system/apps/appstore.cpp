@@ -48,6 +48,16 @@ std::string jsonString(std::string_view text)
     return out + "\"";
 }
 
+std::string safeAppId(std::string id)
+{
+    for (char &c : id) {
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+              c == '.' || c == '-' || c == '_'))
+            c = '_';
+    }
+    return id.substr(0, 128);
+}
+
 } // namespace
 
 std::string cleanText(std::string_view text, size_t limit)
@@ -222,10 +232,20 @@ InstalledApp makeInstalledApp(const std::string &package, const std::string &lay
     app.package = package;
     app.layer = layer;
     const std::string exec = cleanExec(entry.exec);
-    if (!entry.application || entry.terminal || entry.hidden || entry.name.empty() || exec.empty())
+    if (!entry.application || entry.hidden || entry.name.empty() || exec.empty())
         return app;
     app.name = cleanText(entry.name);
-    app.command = cleanText("ankaros-katman " + layer + " -- " + exec, 4096);
+    std::string command = "ankaros-katman " + layer + " -- " + exec;
+    if (entry.terminal) {
+        // Penceresi Terminal'in değil bu uygulamanın sayılsın diye kendi app_id'siyle açılır.
+        // Kimlik komut satırına gider: yalnızca güvenli karakterler
+        const std::string appId = "terminal." + safeAppId(layer + '.' + desktopId);
+        command = "ankaros-terminal --app-id " + appId + " -e " + command;
+        app.command = cleanText(command, 4096);
+        app.appIds.push_back(appId);
+        return app;
+    }
+    app.command = cleanText(command, 4096);
     // Pencerenin Wayland app_id'si genellikle .desktop dosyasının adıdır ya da StartupWMClass
     app.appIds.push_back(cleanText(desktopId));
     if (!entry.wmClass.empty() && entry.wmClass != desktopId)

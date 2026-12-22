@@ -32,6 +32,8 @@ class TerminalView : public QQuickPaintedItem
     // Kabuğa verilecek ek ortam değişkenleri ("AD=değer"). Kabuk başlarken okunur, sonradan
     // değiştirmek çalışan kabuğu etkilemez. Ör. ANKAROS_ACCENT_RGB (istemin rengi, karar 0020).
     Q_PROPERTY(QStringList environment MEMBER m_environment)
+    // Boş değilse kabuk yerine bu komut çalışır (ankaros-terminal -e)
+    Q_PROPERTY(QStringList command MEMBER m_command)
     // Sekmenin başlığı: programın verdiği başlık ya da "kullanıcı@makine: ~" / klasörün adı
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
@@ -91,6 +93,7 @@ private:
     std::unique_ptr<TerminalScreen> m_screen;
     PtyProcess *m_pty = nullptr;
     QStringList m_environment;
+    QStringList m_command;
     QTimer *m_titleTimer = nullptr;
     QFont m_font;
     QFont m_boldFont;

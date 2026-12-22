@@ -48,7 +48,8 @@ PtyProcess::~PtyProcess()
     }
 }
 
-bool PtyProcess::start(int rows, int columns, const QStringList &environment)
+bool PtyProcess::start(int rows, int columns, const QStringList &environment,
+                       const QStringList &command)
 {
     // Çocuk süreçte bellek ayırmamak için değişkenler fork'tan önce hazırlanır
     std::vector<std::pair<QByteArray, QByteArray>> variables;
@@ -58,6 +59,14 @@ bool PtyProcess::start(int rows, int columns, const QStringList &environment)
             variables.emplace_back(entry.left(equals).toLocal8Bit(),
                                    entry.mid(equals + 1).toLocal8Bit());
     }
+
+    std::vector<QByteArray> words;
+    for (const QString &word : command)
+        words.push_back(word.toLocal8Bit());
+    std::vector<char *> arguments;
+    for (QByteArray &word : words)
+        arguments.push_back(word.data());
+    arguments.push_back(nullptr);
 
     winsize size{};
     size.ws_row = static_cast<unsigned short>(rows);
@@ -83,6 +92,10 @@ bool PtyProcess::start(int rows, int columns, const QStringList &environment)
             setenv(name.constData(), value.constData(), 1);
         if (home && chdir(home) == 0)
             setenv("PWD", home, 1);
+        if (!words.empty()) {
+            execvp(arguments[0], arguments.data());
+            _exit(127);
+        }
         const QByteArray name =
             "-" + QFileInfo(QString::fromLocal8Bit(shell)).fileName().toLocal8Bit();
         execl(shell, name.constData(), static_cast<char *>(nullptr));

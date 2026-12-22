@@ -7,6 +7,8 @@
 #   ank liste                           ank ile kurulan paketler
 #   ank katman liste                    kurulu katmanlar
 #   ank katman kur debian               katmanı indirip kurar (root): debian (.deb), fedora (.rpm)
+#   ank katman hazirla debian           Türkçe dil ayarını ve yazı tiplerini kurar (root). kur bunu
+#                                       kendisi yapar, eski katmanlar için
 #   ank katman sil debian               katmanı ve içine kurulanları siler (root)
 #   ank katman calistir debian -- KOMUT  komutu katmanın içinde çalıştırır (root ise root olarak:
 #                                        ank katman calistir debian -- apt install foot)
@@ -83,17 +85,59 @@ layer_install() {
   [ -d "$work/kok/etc" ] && [ ! -L "$work/kok/etc" ] || fail "katman arşivinde /etc düz bir dizin değil"
   rm -f "$work/kok/etc/resolv.conf"
   : > "$work/kok/etc/resolv.conf"
-  # Kendi başlık çubuğunu çizen uygulamalar (VS Code) pencere düğmelerini GNOME'un ayarından okur,
-  # varsayılanında yalnızca kapatma düğmesi var. Ayarı, şemalar kurulunca glib derler.
-  schemas="$work/kok/usr/share/glib-2.0/schemas"
-  mkdir -p "$schemas"
-  printf "[org.gnome.desktop.wm.preferences]\nbutton-layout=':minimize,maximize,close'\n" \
-    > "$schemas/90_ankaros.gschema.override"
   echo "$build" > "$work/surum"
   mkdir -p "$LAYERS/$name"
   mv "$work/kok" "$LAYERS/$name/kok"
   mv "$work/surum" "$LAYERS/$name/surum"
+  layer_prepare "$name"
+  # Paket Merkezi'nin gösterdiği boyut (KiB). Paket işlerinden sonra ankaros-apps yeniler.
+  du -sk "$LAYERS/$name/kok" | cut -f1 > "$LAYERS/$name/boyut"
   echo "Kuruldu: $name. Denemek için: ank katman calistir $name -- cat /etc/os-release"
+}
+
+# Dağıtımın kendi dosyalarına ankaros'un eklediği ayarlar. Yinelenebilir: Paket Merkezi katmanı
+# güncellerken de çalıştırır, eskiden kurulmuş katmanlara da gelir.
+layer_prepare() {
+  need_root
+  root="$LAYERS/$1/kok"
+  [ -d "$root/usr/bin" ] || fail "\"$1\" kurulu değil"
+  echo "Hazırlanıyor..."
+  # Kendi başlık çubuğunu çizen uygulamalar (VS Code) pencere düğmelerini GNOME'un ayarından okur,
+  # varsayılanında yalnızca kapatma düğmesi var. Ayarı, şemalar kurulunca glib derler.
+  # Yazı tipleri ankaros'unkilerdir (ankaros-katman paylaşır). Dosyalar katmanın içinden yazılır:
+  # paketler bu klasörlere bağlantı koymuş olabilir, dışarıdan yazmak ankaros'un dosyasına gidebilirdi.
+  # shellcheck disable=SC2016  # değişkenler katmandaki kabuğun
+  ankaros-katman "$1" -- sh -eu -c '
+    mkdir -p /usr/share/glib-2.0/schemas /etc/fonts/conf.d
+    printf "%s" "$1" > /usr/share/glib-2.0/schemas/90_ankaros.gschema.override
+    printf "%s" "$2" > /etc/fonts/conf.d/09-ankaros.conf
+  ' sh "[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+" '<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- ankaros: yazı tipleri ankaros-katman ile paylaşılır (docs/katmanlar.md) -->
+<fontconfig>
+  <dir>/run/ankaros/yazi-tipleri</dir>
+  <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+  <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+  <alias><family>monospace</family><prefer><family>JetBrains Mono</family></prefer></alias>
+</fontconfig>
+' || fail "katman hazırlanamadı"
+  # Oturumun dili tr_TR.UTF-8. Dağıtımların kök dosya sisteminde yoktur, uygulamalar İngilizceye düşerdi.
+  # İnternet yoksa katman yine de kullanılabilir.
+  # shellcheck disable=SC2016  # değişkenler katmandaki kabuğun
+  ankaros-katman "$1" -- sh -eu -c '
+    ! locale -a 2>/dev/null | grep -qi "^tr_TR.utf-\{0,1\}8$" || exit 0
+    if command -v apt-get >/dev/null; then
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -q
+      apt-get install -y -q locales
+      sed -i "s/^# *\(tr_TR.UTF-8 UTF-8\)/\1/" /etc/locale.gen
+      locale-gen
+    else
+      dnf -y install glibc-langpack-tr
+    fi
+  ' || echo "ank: Türkçe dil ayarı kurulamadı, yeniden denemek için: ank katman hazirla $1" >&2
 }
 
 layer_remove() {
@@ -108,12 +152,13 @@ case "${1:-}" in
   kur|kaldir|liste) exec /usr/libexec/ankaros/ank-paket "$@" ;;
 esac
 
-[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 command="$2"
 shift 2
 case "$command" in
   liste) layer_list ;;
   kur) [ $# = 1 ] || fail "kullanım: ank katman kur <ad>"; layer_install "$1" ;;
+  hazirla) [ $# = 1 ] || fail "kullanım: ank katman hazirla <ad>"; distribution "$1" >/dev/null; layer_prepare "$1" ;;
   sil) [ $# = 1 ] || fail "kullanım: ank katman sil <ad>"; distribution "$1" >/dev/null; layer_remove "$1" ;;
   calistir) [ $# -ge 1 ] || fail "kullanım: ank katman calistir <ad> -- <komut>"; exec ankaros-katman "$@" ;;
   *) fail "bilinmeyen komut: $command" ;;

@@ -17,8 +17,10 @@ public:
     explicit PtyProcess(QObject *parent = nullptr);
     ~PtyProcess() override;
 
-    // environment: kabuğa eklenecek ortam değişkenleri, "AD=değer"
-    bool start(int rows, int columns, const QStringList &environment = {});
+    // environment: kabuğa eklenecek ortam değişkenleri, "AD=değer". command verilirse kabuk yerine
+    // o komut çalışır (ilki program, kalanı argümanları).
+    bool start(int rows, int columns, const QStringList &environment = {},
+               const QStringList &command = {});
     void write(const char *data, size_t size);
     void resize(int rows, int columns);
     // Ön plandaki sürecin çalışma klasörü (sekme başlığı için), bilinmiyorsa boş

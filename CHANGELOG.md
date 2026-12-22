@@ -5,6 +5,17 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ## [Yayınlanmamış]
 
+### Eklendi
+
+- Katmanlardaki uygulamalar Türkçe açılıyor ve ankaros'un yazı tiplerini kullanıyor. Eski katmanlara Paket
+  Merkezi'ndeki "Güncelle" ile gelir ([docs/katmanlar.md](docs/katmanlar.md)).
+- Terminalde çalışan uygulamalar (ör. `htop`) başlat panelinde görünüyor, Terminal'de kendi penceresiyle açılıyor.
+- `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
+
+### Düzeltildi
+
+- Simgesi yalnızca SVG olan uygulamalar (ör. Htop) genel simgeyle görünüyordu: imaja Qt'nin SVG okuyucusu eklendi.
+
 ## [0.6.0] - 2026-12-22
 
 ### Eklendi

@@ -26,6 +26,9 @@ std::vector<SharedPath> sharedPaths(const std::string &home, const std::string &
         {"/sys", "/sys"},
         {"/tmp", "/tmp"},
         {"/etc/resolv.conf", "/etc/resolv.conf", true},
+        // ankaros'un yazı tipleri: katmanın /run'ı boş bir tmpfs olduğu için yeri orada açılabilir.
+        // fontconfig'e ank katman hazirla tanıtır.
+        {"/usr/share/fonts/ankaros", "/run/ankaros/yazi-tipleri"},
     };
     if (!home.empty() && home.starts_with("/home/"))
         paths.push_back({home, home});
