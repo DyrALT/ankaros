@@ -42,6 +42,17 @@ ModalDialog {
         begin("kur", path, details.package);
     }
 
+    // Mağazadan: katalogdaki uygulama ya da depodaki paket
+    function installFromStore(entry: var) {
+        const found = StoreCatalog.details.package === entry.package ? StoreCatalog.details : {};
+        details = { package: entry.name, maintainer: entry.publisher ?? "", version: found.version ?? "",
+                    size: 1024 * (found.disk ?? entry.disk ?? 0), layer: "debian", error: "" };
+        title = "";
+        note = "";
+        acceptText = qsTr("Kur");
+        begin("depo-kur", entry.id, entry.name);
+    }
+
     function remove(app: var) {
         details = null;
         title = qsTr("%1 kaldırılsın mı?").arg(app.name);
@@ -73,6 +84,12 @@ ModalDialog {
     function retry(failure: var) {
         if (failure.kind === "kur") {
             install(failure.target);
+        } else if (failure.kind === "depo-kur") {
+            details = null;
+            title = qsTr("%1 kurulsun mu?").arg(failure.title);
+            note = "";
+            acceptText = qsTr("Kur");
+            begin("depo-kur", failure.target, failure.title);
         } else {
             const [layerId, name] = failure.target.split("/");
             remove({ layerId: layerId, package: name, name: failure.title });

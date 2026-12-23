@@ -273,7 +273,9 @@ void Packages::apply(const QString &block)
                               {QStringLiteral("percent"), fields.value(4).toInt()},
                               {QStringLiteral("step"), fields.value(5).toInt()},
                               {QStringLiteral("total"), fields.value(6).toInt()},
-                              {QStringLiteral("stoppable"), fields.value(7) == QLatin1String("1")}};
+                              {QStringLiteral("stoppable"), fields.value(7) == QLatin1String("1")},
+                              {QStringLiteral("remaining"),
+                               fields.value(8).split(QLatin1Char(','), Qt::SkipEmptyParts)}};
         }
     }
     std::sort(apps.begin(), apps.end(), [](const QVariant &a, const QVariant &b) {

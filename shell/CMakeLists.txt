@@ -72,6 +72,13 @@ if(ANKAROS_SHELL_TESTS)
     target_include_directories(appimagefile_test PRIVATE qml/Ankaros/System)
     target_link_libraries(appimagefile_test PRIVATE Qt6::Core)
     add_test(NAME appimagefile_test COMMAND appimagefile_test)
+    # Mağaza listesi ve apt çıktıları (Paket Merkezi)
+    add_executable(storedata_test qml/Ankaros/System/storedata_test.cpp
+        qml/Ankaros/System/storedata.cpp)
+    target_include_directories(storedata_test PRIVATE qml/Ankaros/System)
+    target_link_libraries(storedata_test PRIVATE Qt6::Core)
+    add_test(NAME storedata_test COMMAND storedata_test
+        ${CMAKE_CURRENT_SOURCE_DIR}/qml/Ankaros/System/magaza.tsv)
     # Dosya işlemleri ve türleri (docs/dosyalar.md)
     foreach(name fileoperations filetypes)
         add_executable(${name}_test qml/Ankaros/Files/${name}_test.cpp qml/Ankaros/Files/${name}.cpp)

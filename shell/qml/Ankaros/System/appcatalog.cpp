@@ -97,11 +97,15 @@ bool AppCatalog::load(const QString &path)
     for (const QJsonValue &value : apps) {
         const QJsonObject app = value.toObject();
         const QString name = app.value(QLatin1String("name")).toString();
-        if (name.isEmpty() || m_names.contains(name)) {
+        // Henüz yazılmamış bir uygulamanın yer tutucusunu kurulan uygulama doldurur (ör. Metin
+        // Düzenleyici, docs/paket-merkezi.md)
+        const bool placeholder = m_names.contains(name) && !m_commands.contains(name);
+        if (name.isEmpty() || (m_names.contains(name) && !placeholder)) {
             qCWarning(lcCatalog) << "Adı boş ya da tekrarlanan uygulama atlandı:" << name;
             continue;
         }
-        m_names.append(name);
+        if (!placeholder)
+            m_names.append(name);
         if (app.value(QLatin1String("pinned")).toBool())
             m_pinned.append(name);
         const QString command = app.value(QLatin1String("command")).toString();

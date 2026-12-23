@@ -1,11 +1,12 @@
 // Paket Merkezi (docs/paket-merkezi.md): .deb dosyalarını kurar, kurulu uygulamaları ve katmanları
 // yönetir. İşi ankaros-apps servisi yapar, bu uygulama kullanıcının yetkisiyle çalışır.
 //
-//   ankaros-packages                 Uygulamalar sayfasıyla açılır
-//   ankaros-packages --page layers   Katmanlar sayfasıyla
+//   ankaros-packages                 Keşfet sayfasıyla açılır
+//   ankaros-packages --page apps     Uygulamalar (ya da layers: Katmanlar) sayfasıyla
+//   ankaros-packages --app firefox   Keşfet'te uygulamanın sayfasıyla, --search metin aramayla
 //   ankaros-packages --open dosya    dosyayı kurar ya da (Windows programıysa) açar
 //   ankaros-packages --screenshot d  açılıştan kısa süre sonra pencerenin görüntüsünü kaydedip
-//   çıkar (CI). --dialog pick|install|remove ile bir iletişim penceresi de açılır
+//   çıkar (CI). --dialog pick|install|remove|store ile bir iletişim penceresi de açılır
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QtQml/QQmlExtensionPlugin>
@@ -35,9 +36,11 @@ int main(int argc, char *argv[])
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({
-        {QStringLiteral("page"), option("--page", QStringLiteral("apps"))},
+        {QStringLiteral("page"), option("--page", QStringLiteral("discover"))},
         {QStringLiteral("file"), option("--open")},
         {QStringLiteral("dialog"), option("--dialog")},
+        {QStringLiteral("app"), option("--app")},
+        {QStringLiteral("search"), option("--search")},
         {QStringLiteral("screenshot"), option("--screenshot")},
     });
     engine.loadFromModule("Ankaros.Apps.Packages", "Main");

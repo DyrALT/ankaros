@@ -41,6 +41,9 @@ namespace {
 constexpr const char *registryPath = "/var/lib/ankaros/kurulu.tsv";
 constexpr const char *catalogPath = "/var/lib/ankaros/uygulamalar.json";
 constexpr const char *iconDirectory = "/var/lib/ankaros/simgeler";
+// Seçilmiş uygulamalar (docs/paket-merkezi.md). ankaros-shell paketi kurar, yoksa yalnızca paket
+// adları kullanılabilir.
+constexpr const char *storePath = "/usr/share/ankaros/magaza.tsv";
 constexpr size_t maxDesktopSize = 64 * 1024;
 constexpr const char *logPath = "/var/log/ankaros-apps.log";
 const std::string logHint = std::string(" (ayrıntı: ") + logPath + ")";
@@ -390,11 +393,11 @@ void removeUnusedIcons(const std::vector<InstalledApp> &oldApps,
     }
 }
 
-// Paketin .desktop dosyalarından kayıtlar. Hiç uygulaması yoksa yine de bir kayıt döner, paket
-// listede görünsün ve kaldırılabilsin.
-std::vector<InstalledApp> readPackageApps(const LayerInfo &layer, const std::string &package)
+// Paketin .desktop dosyalarından kayıtlar, owner paketinin adına. Gizli ve uygulama olmayanlar
+// atlanır.
+void readDesktopFiles(const LayerInfo &layer, const std::string &package, const std::string &owner,
+                      std::vector<InstalledApp> &apps)
 {
-    std::vector<InstalledApp> apps;
     std::string files;
     if (usesApt(layer))
         runInLayer(layer, {"dpkg", "-L", package}, &files);
@@ -416,14 +419,25 @@ std::vector<InstalledApp> readPackageApps(const LayerInfo &layer, const std::str
         if (!desktop)
             continue;
         const DesktopEntry entry = parseDesktopEntry(*desktop);
-        InstalledApp app = makeInstalledApp(package, layer.name, id, entry);
+        InstalledApp app = makeInstalledApp(owner, layer.name, id, entry);
         if (app.name.empty())
             continue;
-        app.icon = storeIcon(layer, package, id, readIcon(layerRoot(layer.name), entry.icon));
+        app.icon = storeIcon(layer, owner, id, readIcon(layerRoot(layer.name), entry.icon));
         apps.push_back(std::move(app));
     }
+}
+
+// Paketin .desktop dosyalarından kayıtlar. Hiç uygulaması yoksa yine de bir kayıt döner, paket
+// listede görünsün ve kaldırılabilsin.
+std::vector<InstalledApp> readPackageApps(const LayerInfo &layer,
+                                          const std::vector<std::string> &packages)
+{
+    const std::string &owner = packages.front();
+    std::vector<InstalledApp> apps;
+    for (const std::string &package : packages)
+        readDesktopFiles(layer, package, owner, apps);
     if (apps.empty())
-        apps.push_back({package, layer.name, "", "", {}, ""});
+        apps.push_back({owner, layer.name, "", "", {}, ""});
     return apps;
 }
 
@@ -514,7 +528,7 @@ std::string installCopied(const LayerInfo &layer, const std::string &target, Sta
     if (runManager(layer, {"install", target}, stages) != 0)
         return "Paket kurulamadı" + logHint;
 
-    return registerApps(layer, package, readPackageApps(layer, package));
+    return registerApps(layer, package, readPackageApps(layer, {package}));
 }
 
 // AppImage'ların sistemde hazır beklediği, içlerinde taşımadığı kütüphaneler (AppImage projesinin
@@ -764,6 +778,80 @@ std::string install(const LayerInfo &layer, const std::string &path)
     return error;
 }
 
+std::vector<StoreEntry> loadStore()
+{
+    return parseStore(readFile(storePath));
+}
+
+// Debian deposundan bir uygulamayı paketleriyle kurar. Katalogdakiler yalnızca gerekenlerle kurulur
+// (önerilen paketler diskte iki kat yer kaplardı), kullanıcının adıyla seçtiği paket önerileriyle.
+std::string installFromStore(const LayerInfo &layer, const std::string &name,
+                             const StoreEntry *entry, Stages &stages)
+{
+    const std::vector<std::string> packages =
+        entry ? entry->packages : std::vector<std::string>{name};
+    std::vector<std::string> download = {"install", downloadOnly(layer)};
+    std::vector<std::string> install = {"install"};
+    for (std::vector<std::string> *command : {&download, &install}) {
+        if (entry)
+            command->push_back("--no-install-recommends");
+        command->insert(command->end(), packages.begin(), packages.end());
+    }
+    stages.next("İndiriliyor", true);
+    std::string known;
+    if (runInLayer(layer, {"apt-cache", "show", "--no-all-versions", packages.front()}, &known) !=
+            0 ||
+        known.empty())
+        return "Debian deposunda bulunamadı";
+    if (runManager(layer, download, stages) != 0)
+        return "İndirilemedi" + logHint;
+    stages.next("Kuruluyor", false);
+    if (runManager(layer, install, stages) != 0)
+        return "Kurulamadı" + logHint;
+    std::vector<InstalledApp> apps = readPackageApps(layer, packages);
+    // Uygulama mağazada göründüğü adla açılsın ("Firefox ESR" değil "Firefox")
+    if (entry && !apps.front().command.empty())
+        apps.front().name = entry->name;
+    return registerApps(layer, packages.front(), std::move(apps));
+}
+
+// Seçilen uygulamaları sırayla kurar. Biri kurulamazsa diğerleri yine kurulur.
+std::string installSelected(const LayerInfo &layer, const std::vector<std::string> &names)
+{
+    const std::vector<StoreEntry> store = loadStore();
+    const bool needsLayer = !layerInstalled(layer);
+    std::string failed;
+    std::string reason;
+    for (size_t i = 0; i < names.size(); ++i) {
+        std::string remaining;
+        for (size_t j = i + 1; j < names.size(); ++j)
+            remaining += (remaining.empty() ? "" : ",") + names[j];
+        report("sira\t" + names[i] + '\t' + remaining);
+        // İlk uygulamadan önce katman ve paket listesi hazırlanır
+        Stages stages(i > 0 ? 2 : needsLayer ? 4 : 3);
+        if (i == 0) {
+            if (needsLayer && installLayer(layer, stages) != 0)
+                return std::string(layer.title) + " katmanı kurulamadı" + logHint;
+            stages.next("Hazırlanıyor", false);
+            if (!repair(layer))
+                return "Yarım kalan kurulum tamamlanamadı" + logHint;
+            stages.relabel("Hazırlanıyor", true);
+            refreshLists(layer);
+        }
+        const StoreEntry *entry = findStoreEntry(store, names[i]);
+        const std::string error = installFromStore(layer, names[i], entry, stages);
+        if (error.empty()) {
+            report("kuruldu");
+            continue;
+        }
+        failed += (failed.empty() ? "" : ", ") + (entry ? entry->name : names[i]);
+        reason = error;
+    }
+    if (failed.empty())
+        return {};
+    return names.size() == 1 ? reason : "Kurulamayanlar: " + failed + logHint;
+}
+
 // Koşula uyan kayıtları listeden ve simgelerini diskten siler
 std::string forget(const std::function<bool(const InstalledApp &)> &matches)
 {
@@ -781,9 +869,19 @@ std::string remove(const LayerInfo &layer, const std::string &package)
     Stages stages(1);
     stages.next("Kaldırılıyor", false);
     // dnf artık gerekmeyen bağımlılıkları kendisi de kaldırır
-    const std::vector<std::string> arguments =
-        usesApt(layer) ? std::vector<std::string>{"purge", "--autoremove", package}
-                       : std::vector<std::string>{"remove", package};
+    std::vector<std::string> arguments = {"remove", package};
+    if (usesApt(layer)) {
+        arguments = {"purge", "--autoremove", package};
+        // Mağazadan kurulan uygulamanın diğer paketleri (dili, yazı tipleri) artık isteğe bağlı
+        // sayılır: --autoremove başka bir uygulamanın kullanmadıklarını da kaldırır
+        const std::vector<StoreEntry> store = loadStore();
+        const StoreEntry *entry = findStoreEntry(store, package);
+        if (entry && entry->packages.size() > 1) {
+            std::vector<std::string> mark = {"apt-mark", "auto"};
+            mark.insert(mark.end(), entry->packages.begin() + 1, entry->packages.end());
+            runInLayer(layer, mark);
+        }
+    }
     const bool removed = isAppImagePackage(package)
                              ? runInLayer(layer, {"rm", "-rf", appImageDirectory + package}) == 0
                              : runManager(layer, arguments, stages) == 0;
@@ -853,12 +951,13 @@ struct Job
     pid_t pid = -1;
     int fd = -1;
     uid_t uid = 0;
-    std::string kind; // kur, kaldir, katman-kur, katman-sil, katman-guncelle
+    std::string kind; // kur, depo-kur, kaldir, katman-kur, katman-sil, katman-guncelle
     std::string name;
     std::string layer;
     std::string buffer;
     std::string stage; // "etiket yüzde adım toplam durdurulabilir", sekmeyle
     std::string temporary;
+    std::string remaining; // depo-kur: sırada bekleyenler, virgülle
     bool stoppable = false;
     bool stopped = false;
     ControlServer::Reply reply;
@@ -958,7 +1057,8 @@ std::vector<std::string> stateLines()
 {
     std::vector<std::string> lines = installedLines;
     if (job.running() && !job.stage.empty())
-        lines.push_back("is\t" + job.kind + '\t' + job.name + '\t' + job.stage);
+        lines.push_back("is\t" + job.kind + '\t' + job.name + '\t' + job.stage + '\t' +
+                        job.remaining);
     return lines;
 }
 
@@ -1062,6 +1162,14 @@ void readJob()
             changed = true;
         } else if (type == "satir") {
             job.reply.lines.push_back(value);
+        } else if (type == "sira") {
+            const size_t split = value.find('\t');
+            job.name = value.substr(0, split);
+            job.remaining = split == std::string::npos ? "" : value.substr(split + 1);
+        } else if (type == "kuruldu") {
+            // Sıradakiler beklerken kurulan uygulama listede hemen görünsün
+            refreshInstalled();
+            changed = true;
         } else if (type == "gecici") {
             job.temporary = value;
         } else if (type == "hata") {
@@ -1120,7 +1228,8 @@ const LayerInfo *findInstalled(std::string &target, std::string &error)
     return found;
 }
 
-// Şifre isteyen komutlar. target: paket dosyası, paket adı ya da katman adı
+// Şifre isteyen komutlar. target: paket dosyası, paket adı, depodan kurulacaklar (virgülle) ya da
+// katman adı
 ControlServer::Reply handleJobCommand(const std::string &name, std::string target,
                                       const std::string &password, uid_t uid)
 {
@@ -1142,7 +1251,20 @@ ControlServer::Reply handleJobCommand(const std::string &name, std::string targe
                         appImage ? cleanText(appImageTitle(target)) : shortPackageName(target),
                         layer, uid, [&] { return install(layer, target); });
     }
+    if (name == "depo-kur") {
+        const std::vector<std::string> names = parseStoreRequest(target);
+        if (names.empty()) {
+            reply.error = "Geçerli bir paket adı değil: " + target;
+            return reply;
+        }
+        const LayerInfo &layer = *layerFor(PackageKind::Deb);
+        return startJob(name, names.front(), layer, uid,
+                        [&] { return installSelected(layer, names); });
+    }
     if (name == "kaldir") {
+        const std::vector<StoreEntry> store = loadStore();
+        if (const StoreEntry *entry = findStoreEntry(store, target))
+            target = entry->packages.front();
         const LayerInfo *layer = findInstalled(target, reply.error);
         if (!layer)
             return reply;
@@ -1177,8 +1299,8 @@ ControlServer::Reply handleCommand(const std::vector<std::string> &command, uid_
         reply.subscribe = true;
     } else if (name == "durdur") {
         reply = stopJob(uid);
-    } else if ((name == "kur" || name == "kaldir" || name == "katman-kur" || name == "katman-sil" ||
-                name == "katman-guncelle") &&
+    } else if ((name == "kur" || name == "depo-kur" || name == "kaldir" || name == "katman-kur" ||
+                name == "katman-sil" || name == "katman-guncelle") &&
                command.size() >= 2) {
         reply = handleJobCommand(name, command[1], command.size() > 2 ? command[2] : "", uid);
     } else {

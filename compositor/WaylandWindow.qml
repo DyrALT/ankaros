@@ -35,6 +35,10 @@ WindowChrome {
     readonly property XdgToplevel toplevel: xdgSurface ? xdgSurface.toplevel : null
     readonly property string appId: toplevel ? toplevel.appId : ""
     readonly property bool maximized: toplevel ? toplevel.maximized : false
+    // Uygulama tam ekran istedi (video, sunum): çerçeve de çizilmez
+    property bool fullscreen: false
+    // Tam ekrandan çıkınca büyütülmüş haline mi dönecek
+    property bool maximizedBefore: false
 
     // Büyütmeden ya da yaslamadan önceki konum ve boyut (içerik boyutu, çerçevesiz)
     property rect restoreGeometry
@@ -70,6 +74,8 @@ WindowChrome {
             return;
         placed = true;
         appear = 1;
+        if (fullscreen)
+            return;
         // Çerçeveli boyut yüzeyden hesaplanır: place() genişlik değişince çağrılır, root.height o anda
         // henüz güncellenmemiş olabilir
         const fullWidth = surfaceItem.width + 2 * frameWidth;
@@ -135,8 +141,13 @@ WindowChrome {
     // Serbest durumdaki konum ve boyutu sakla (büyütülmüş ya da yaslanmışsa eskisi kalır)
     function saveGeometry() {
         resizeEdges = 0;
-        if (!maximized && tiled === "")
-            restoreGeometry = Qt.rect(x, y, surfaceItem.width, surfaceItem.height);
+        appMover.active = false;
+        if (!placed || maximized || fullscreen || tiled !== "")
+            return;
+        // Kendi kenarlığını çizen uygulamanın yüzeyi gölgesini de içerir, istenen boyut gölgesizdir
+        const content = xdgSurface.windowGeometry;
+        restoreGeometry = content.width > 0 ? Qt.rect(x, y, content.width, content.height)
+                                            : Qt.rect(x, y, surfaceItem.width, surfaceItem.height);
     }
 
     // Tam ekran: pencere bütün ekranı kaplar, öndeyken alt çubuk gizlenir (Desktop.fullscreen)
@@ -168,6 +179,36 @@ WindowChrome {
         toplevel.sendUnmaximized(Qt.size(restoreGeometry.width, restoreGeometry.height));
     }
 
+    function enterFullscreen() {
+        if (fullscreen)
+            return;
+        saveGeometry();
+        maximizedBefore = maximized;
+        fullscreen = true;
+        x = screenArea.x;
+        y = screenArea.y;
+        toplevel.sendFullscreen(Qt.size(screenArea.width, screenArea.height));
+    }
+
+    function leaveFullscreen() {
+        if (!fullscreen)
+            return;
+        fullscreen = false;
+        if (maximizedBefore) {
+            maximize();
+        } else if (tiled !== "") {
+            tile(tiled);
+        } else if (restoreGeometry.width > 0) {
+            x = restoreGeometry.x;
+            y = restoreGeometry.y;
+            toplevel.sendUnmaximized(Qt.size(restoreGeometry.width, restoreGeometry.height));
+        } else {
+            // Tam ekran açılmış pencere: boyutunu kendisi seçer, place() yerleştirir
+            placed = false;
+            toplevel.sendUnmaximized(Qt.size(0, 0));
+        }
+    }
+
     function toggleMaximize() {
         if (maximized)
             restore();
@@ -188,11 +229,11 @@ WindowChrome {
 
     app: appName
     // Uygulama sunucu tarafı kenarlığı kabul etmediyse (kendi kenarlığını çizen uygulamalar) çerçeveyi o çizer.
-    decorated: toplevel ? toplevel.decorationMode === XdgToplevel.ServerSideDecoration : true
+    decorated: fullscreen ? false : toplevel ? toplevel.decorationMode === XdgToplevel.ServerSideDecoration : true
     title: toplevel && toplevel.title.length > 0 ? toplevel.title : appName
     active: toplevel ? toplevel.activated : false
     manualMove: true
-    resizable: decorated && !maximized && tiled === "" && !closing
+    resizable: decorated && !fullscreen && !maximized && tiled === "" && !closing
     enabled: !closing
     visible: minimizeProgress < 1
     width: surfaceItem.width + 2 * frameWidth
@@ -244,6 +285,53 @@ WindowChrome {
         raiseRequested();
         takeFocus();
     }
+    // Kendi başlık çubuğunu çizen uygulamaların (Firefox, GTK) düğmeleri ve tam ekran istekleri. Qt'nin
+    // kendi işleyicisi de boyut gönderir. Bizimki sonra gitsin diye bir sonraki döngüye bırakılır.
+    Connections {
+        target: root.toplevel
+
+        function onStartMove() {
+            appMover.active = false;
+            if (root.fullscreen || root.maximized || root.tiled !== "")
+                return;
+            appMover.x = root.x;
+            appMover.y = root.y;
+            appMover.active = true;
+        }
+
+        function onSetMaximized() {
+            Qt.callLater(() => {
+                if (!root.closing && !root.fullscreen && !root.maximized)
+                    root.maximize();
+            });
+        }
+
+        function onUnsetMaximized() {
+            Qt.callLater(() => {
+                if (!root.closing && !root.fullscreen && root.maximized)
+                    root.restore();
+            });
+        }
+
+        function onSetFullscreen() {
+            Qt.callLater(() => {
+                if (!root.closing)
+                    root.enterFullscreen();
+            });
+        }
+
+        function onUnsetFullscreen() {
+            Qt.callLater(() => {
+                if (!root.closing)
+                    root.leaveFullscreen();
+            });
+        }
+
+        function onSetMinimized() {
+            root.minimized = true;
+        }
+    }
+
     onCloseClicked: toplevel.sendClose()
     onMinimizeClicked: minimized = true
     onMaximizeClicked: toggleMaximize()
@@ -308,13 +396,32 @@ WindowChrome {
         finishResizeIfDone();
     }
 
+    // Qt'nin taşıdığı öğe. Pencerenin kendisi değil: Qt büyütme ve tam ekrandan çıkışta onu kendi
+    // sakladığı konuma götürür, pencere eski yeri yerine sol üst köşeye giderdi. Pencere bunu yalnızca
+    // uygulama kendi sürükleme isteğini gönderince (ör. kendi başlık alanından) izler.
+    Item {
+        id: appMover
+
+        property bool active: false
+
+        parent: root.parent
+
+        onXChanged: {
+            if (active)
+                root.x = x;
+        }
+        onYChanged: {
+            if (active)
+                root.y = y;
+        }
+    }
+
     ShellSurfaceItem {
         id: surfaceItem
 
         shellSurface: root.xdgSurface
         autoCreatePopupItems: true
-        // Uygulama kendi sürükleme isteğini gönderirse (ör. kendi başlık alanından) pencereyi taşı
-        moveItem: root
+        moveItem: appMover
         onSurfaceDestroyed: {
             // Kapanma animasyonu için son kare ekranda kalsın
             bufferLocked = true;

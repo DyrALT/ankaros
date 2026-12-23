@@ -9,6 +9,8 @@ qt_add_qml_module(ankaros-packages
         Format.js
         PackagesPanel.qml
         AppsPage.qml
+        AppPage.qml
+        DiscoverPage.qml
         LayersPage.qml
         ListRow.qml
         PickDialog.qml

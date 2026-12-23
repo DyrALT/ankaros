@@ -20,6 +20,8 @@ qt_add_qml_module(ankaros_ui
         AppIcon.qml
         Avatar.qml
         Bubble.qml
+        CheckMark.qml
+        ChoiceChip.qml
         GlassPanel.qml
         HoverButton.qml
         InfoTip.qml
@@ -31,6 +33,8 @@ qt_add_qml_module(ankaros_ui
         SectionTitle.qml
         SegmentedControl.qml
         SettingLabel.qml
+        StoreCard.qml
+        StoreIcon.qml
         ToggleSwitch.qml
         WindowTitleBar.qml
         WifiIcon.qml

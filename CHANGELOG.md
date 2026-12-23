@@ -27,6 +27,11 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - Wi-Fi: yaygın Intel, Realtek, MediaTek, Qualcomm ve Broadcom kartlarının sürücüleri ve firmware'leri. Ağlar Ayarlar ›
   Ağ'dan ve hızlı ayarlardan seçiliyor, kayıtlı ağlara kendiliğinden bağlanılıyor. Sanal kartla denendi, gerçek kartta
   henüz denenmedi ([docs/ag.md](docs/ag.md), [karar 0024](docs/kararlar/0024-wifi.md)).
+- Uygulama mağazası: Paket Merkezi'nin yeni "Keşfet" sayfasından Firefox, LibreOffice, VLC ve başka seçilmiş uygulamalar
+  tek tıkla kuruluyor, Debian deposunun tamamında aranabiliyor. Terminalden `ank kur firefox`
+  ([docs/paket-merkezi.md](docs/paket-merkezi.md), [karar 0026](docs/kararlar/0026-magaza.md)).
+- İlk açılışta kullanılacak uygulamalar soruluyor ve tek şifreyle hepsi kuruluyor.
+- Uygulamalar tam ekran olabiliyor (video, sunum), kendi başlık çubuğunu çizenlerin büyütme ve küçültme düğmeleri çalışıyor.
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Değişti
@@ -39,6 +44,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 - Firefox'a klavyeyle hiçbir şey yazılamıyordu: compositor tuşları uygulamanın yalnızca bir klavye bağlantısına
   gönderiyordu.
+- X11 uygulamalarının bazı pencereleri soluk, neredeyse beyaz görünüyordu (ör. VLC'de video).
+- Kendi başlık çubuğunu çizen uygulamalar (Firefox) büyütüldükten sonra eski yeri yerine sol üst köşeye dönüyordu.
 - LibreOffice "Kullanıcı kurulumu tamamlanamadı" diyerek açılmıyordu: katmanda kullanıcının hesabı artık görünüyor.
 - Windows programları Retina ekranda (ölçek 2) yarı boyutta açılıyordu: ekran ölçeği artık Wine'a DPI olarak
   bildiriliyor.

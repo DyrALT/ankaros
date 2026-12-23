@@ -19,9 +19,10 @@ Item {
     readonly property var job: Packages.job
     readonly property bool busy: job.kind !== undefined || Packages.pending
     // Katman işleri Katmanlar sayfasında görünür
-    readonly property bool installing: job.kind === "kur"
+    readonly property bool installing: job.kind === "kur" || job.kind === "depo-kur"
+    readonly property string jobName: job.kind === "depo-kur" ? StoreCatalog.nameFor(job.name) : job.name ?? ""
     readonly property var failure: Packages.failure
-    readonly property bool failed: failure.kind === "kur" || failure.kind === "kaldir"
+    readonly property bool failed: failure.kind === "kur" || failure.kind === "depo-kur" || failure.kind === "kaldir"
     // Paketler ve kullanıcının Windows programları (docs/windows.md)
     readonly property var allApps: Packages.apps.concat(AppCatalog.windowsApps.map(name => ({
         package: name.toLowerCase(), name: name, layer: "Windows", layerId: "windows",
@@ -86,7 +87,7 @@ Item {
                 ListRow {
                     Layout.fillWidth: true
                     visible: root.installing
-                    title: root.job.name ?? ""
+                    title: root.jobName
                     subtitle: root.job.stage ?? ""
                     progress: root.installing ? root.job.percent : -2
                     progressLabel: root.installing
@@ -94,7 +95,7 @@ Item {
                                        Format.step(root.job)]) : ""
                     icon: AppIcon {
                         size: 48
-                        app: root.job.name ?? ""
+                        app: root.jobName
                     }
 
                     PushButton {

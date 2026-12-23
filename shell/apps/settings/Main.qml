@@ -33,7 +33,7 @@ Window {
     Binding {
         target: AppImages
         property: "map"
-        value: AppCatalog.icons
+        value: Object.assign({}, StoreCatalog.icons, AppCatalog.icons)
     }
 
     SettingsPanel {

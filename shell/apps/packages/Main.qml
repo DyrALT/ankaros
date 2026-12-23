@@ -8,9 +8,12 @@ import Ankaros.UI
 Window {
     id: window
 
-    // Açılış sayfası: apps, layers
-    property string page: "apps"
+    // Açılış sayfası: discover, apps, layers
+    property string page: "discover"
     property string dialog
+    // Önizleme için: Keşfet'te aranacak metin ve sayfası açılacak uygulama
+    property string search
+    property string app
     // Açılınca kurulacak dosya (Dosyalar uygulamasından)
     property string file
     // Boş değilse açılıştan kısa süre sonra pencerenin görüntüsü bu dosyaya kaydedilir ve uygulama kapanır
@@ -28,7 +31,7 @@ Window {
     Binding {
         target: AppImages
         property: "map"
-        value: AppCatalog.icons
+        value: Object.assign({}, StoreCatalog.icons, AppCatalog.icons)
     }
 
     PackagesPanel {
@@ -38,6 +41,7 @@ Window {
         page: window.page
         Component.onCompleted: {
             panel.openDialog(window.dialog);
+            panel.openStore(window.app, window.search);
             if (window.file.length > 0)
                 panel.openFile(window.file);
         }
@@ -45,7 +49,7 @@ Window {
 
     Timer {
         running: window.screenshot.length > 0
-        interval: 800
+        interval: 1200
         onTriggered: panel.grabToImage(result => {
             result.saveToFile(window.screenshot);
             Qt.quit();

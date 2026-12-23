@@ -25,6 +25,7 @@ qt_add_qml_module(ankaros_shell
         SettingsIndex.js
         BigClock.qml
         ErrorPill.qml
+        FirstRun.qml
         GlassIconButton.qml
         LockBackground.qml
         LockScreen.qml

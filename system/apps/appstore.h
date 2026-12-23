@@ -112,6 +112,25 @@ uint64_t fnv1a(std::string_view text, uint64_t hash = 14695981039346656037ull);
 std::string formatInstalled(const std::vector<InstalledApp> &apps);
 std::vector<InstalledApp> parseInstalled(std::string_view text);
 
+// Mağazadaki seçilmiş bir uygulama (docs/paket-merkezi.md, "Katalog"): birlikte kurulup kaldırılan
+// Debian paketleri. İlk paket kayıtlarda uygulamanın adı yerine geçer.
+struct StoreEntry
+{
+    std::string id;
+    std::string name;
+    std::vector<std::string> packages;
+};
+
+// Kataloğun satırları: kimlik, ad, paketler (boşlukla), diğer alanlar arayüz içindir. # ile
+// başlayan ve bozuk satırlar atlanır.
+std::vector<StoreEntry> parseStore(std::string_view text);
+
+// Kimlik ya da ilk paket adıyla arar, yoksa nullptr
+const StoreEntry *findStoreEntry(const std::vector<StoreEntry> &store, std::string_view name);
+
+// "firefox,vlc" -> adlar. Geçersiz bir ad varsa ya da liste boşsa boş döner, tekrarlar atlanır.
+std::vector<std::string> parseStoreRequest(std::string_view text);
+
 // AppCatalog'un okuduğu uygulama listesi (docs/uygulama-listesi.md)
 std::string formatCatalog(const std::vector<InstalledApp> &apps);
 

@@ -96,6 +96,7 @@ Protokol diğer servislerle aynıdır (`system/common/protocol.h`): alanlar sekm
 |---|---|
 | `liste` | Kurulu paketler |
 | `kur <dosya> <şifre>`, `kaldir <paket> <şifre>` | Cevap iş bitince gelir. Paket `katman/paket` biçiminde de olabilir |
+| `depo-kur <ad,ad,…> <şifre>` | Debian deposundan sırayla kurar. Ad, `magaza.tsv`'deki kimlik ya da paket adıdır ([paket-merkezi.md](paket-merkezi.md)) |
 | `katman-kur`, `katman-guncelle`, `katman-sil` `<ad> <şifre>` | Cevap iş bitince gelir |
 | `durdur` | Süren işi durdurur. İşi başlatan kullanıcı ya da root, yalnızca indirme aşamalarında |
 | `izle` | Durumu gönderir, bağlantı açık kalır, her değişiklikte yenisini gönderir |
@@ -158,6 +159,8 @@ katmanlara sonradan eklenen ayarlar da böyle gelir:
 | Obsidian 1.15.1 (arm64 AppImage, Electron, 2026-12-22, QEMU) | Paket Merkezi'nden kuruluyor, açılıyor. |
 | Firefox ESR 153 (Debian deposu, 2026-12-24, QEMU) | Katmanda `apt` ile kuruldu. Türkçe açılıyor, adres çubuğuna yazılıyor, siteler açılıyor. Bellek (sistemin tamamı): yaklaşık 950 MB. Çince ve Japonca harfler kutu görünüyor (yazı tipi yok). |
 | LibreOffice 26.8 Writer ve Calc (Debian deposu, 2026-12-24, QEMU) | Katmanda `apt` ile kuruldu. Türkçe açılıyor, Writer bir metin dosyasını açıyor. Belge düzenleme ve kaydetme denenmedi. |
+| Papers, Loupe, Metin Düzenleyici (mağaza, 2026-12-24, QEMU) | Açılıyor. Papers bir PDF'i, Loupe bir PNG'yi gösterdi. |
+| VLC 3.0.24 (mağaza, 2026-12-24, QEMU) | XWayland ile açılıyor, MP4 oynatıyor, ses çıkışına bağlanıyor, tam ekran çalışıyor. İlk açılıştaki gizlilik penceresi kapandıktan sonra klavye kısayolları VLC yeniden açılana kadar çalışmıyor. |
 | foot (Debian 1.21, Fedora 1.28, 2026-12-22, QEMU) | İki katmana birlikte kuruluyor, ayrı ayrı kaldırılıyor. |
 
 Oturum `XDG_SESSION_TYPE=wayland` verdiği için Electron uygulamaları Wayland'i seçer. XWayland istenirse

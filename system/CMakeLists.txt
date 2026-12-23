@@ -85,7 +85,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(ankaros-apps PRIVATE ankaros-apps-core ankaros-katman-core ankaros-session-core)
 
     add_executable(ank-paket apps/client.cpp)
-    target_link_libraries(ank-paket PRIVATE ankaros-common)
+    target_link_libraries(ank-paket PRIVATE ankaros-common ankaros-apps-core)
 
     add_executable(ankaros-windows windows/main.cpp)
     target_link_libraries(ankaros-windows PRIVATE ankaros-apps-core ankaros-katman-core)

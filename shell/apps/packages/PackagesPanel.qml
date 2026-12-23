@@ -10,7 +10,7 @@ import Ankaros.UI
 Rectangle {
     id: root
 
-    property string page: "apps"
+    property string page: "discover"
     // Windows katmanı kurulunca açılacak program
     property string pendingFile
     readonly property var windowsLayer: Packages.layers.find(item => item.id === "windows") ?? null
@@ -51,6 +51,7 @@ Rectangle {
     }
 
     readonly property var pages: [
+        { id: "discover", label: qsTr("Keşfet") },
         { id: "apps", label: qsTr("Uygulamalar") },
         { id: "layers", label: qsTr("Katmanlar") }
     ]
@@ -63,6 +64,15 @@ Rectangle {
             root.openFile(Packages.files()[0].path);
         else if (name === "remove" && Packages.apps.length > 0)
             passwordDialog.remove(Packages.apps[0]);
+        else if (name === "store")
+            passwordDialog.installFromStore(StoreCatalog.apps[1]);
+    }
+
+    function openStore(app: string, search: string) {
+        if (app.length > 0)
+            discover.show(StoreCatalog.entry(app));
+        else if (search.length > 0)
+            discover.find(search);
     }
 
     color: Theme.color.surfaceWindow
@@ -110,16 +120,34 @@ Rectangle {
                         }
 
                         TapHandler {
-                            onTapped: root.page = item.modelData.id
+                            onTapped: {
+                                // Açıkken yeniden tıklamak uygulama sayfasından listeye döner
+                                if (item.current)
+                                    discover.current = null;
+                                root.page = item.modelData.id;
+                            }
                         }
                     }
                 }
             }
         }
 
+        // Sayfa değişince arama ve açık uygulama kalsın diye Loader'da değil
+        DiscoverPage {
+            id: discover
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.page === "discover"
+            onInstallRequested: entry => passwordDialog.installFromStore(entry)
+            onRemoveRequested: app => passwordDialog.remove(app)
+        }
+
         Loader {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            visible: root.page !== "discover"
+            active: visible
             sourceComponent: root.page === "layers" ? layersPage : appsPage
         }
     }
