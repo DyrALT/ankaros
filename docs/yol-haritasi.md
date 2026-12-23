@@ -91,5 +91,10 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 - [x] Kurulum programı: metin ekranında ([kurulum.md](kurulum.md), [karar 0022](kararlar/0022-kurulum-diski.md))
 - [x] USB'den açılan kurulum imajı (ISO yerine `.img`)
 - [ ] Gerçek donanımda test
-- [ ] Intel ve AMD ekran kartı sürücüleri, firmware, kablosuz ağ
+- [ ] Kablosuz ağ (Wi-Fi): sürücüler, firmware, `wpa_supplicant`, Ayarlar › Ağ ve hızlı ayarlar. **Sıradaki**
+- [ ] Ekran kartı hızlandırması, Wi-Fi'den sonra, yalnızca x86_64 imajında:
+  - Intel (`i915`, Mesa `iris`) ve AMD (`amdgpu`, Mesa `radeonsi`), firmware dosyalarıyla. İkisi de Mesa'nın LLVM ile
+    derlenmesini ister: derleme uzar, imaj büyür.
+  - Sürücü çalışmazsa bugünkü yazılımla çizime dönülmeli.
+  - Sanal makinede yalnızca bir şeyi bozmadığı görülür, hızlandırma gerçek bilgisayarda denenmeli. NVIDIA kapsam dışı.
 - [ ] Kurulu sistemi güncelleme
