@@ -9,7 +9,7 @@ ANKAROS_SHELL_VERSION = 0.1.0
 # Buildroot onu derleme klasörüne kopyalar.
 ANKAROS_SHELL_SITE = $(BR2_EXTERNAL_ANKAROS_PATH)/../shell
 ANKAROS_SHELL_SITE_METHOD = local
-ANKAROS_SHELL_LICENSE = MIT, OFL-1.1 (Inter ve JetBrains Mono yazı tipleri)
+ANKAROS_SHELL_LICENSE = MIT, OFL-1.1 (Inter ve JetBrains Mono yazı tipleri), mağaza simgeleri kendi projelerinin lisansıyla
 ANKAROS_SHELL_LICENSE_FILES = \
 	qml/Ankaros/UI/fonts/Inter-LICENSE.txt \
 	apps/terminal/fonts/JetBrainsMono-LICENSE.txt
@@ -34,9 +34,11 @@ ANKAROS_SHELL_CONF_OPTS = \
 	-DANKAROS_SHELL_PREVIEW=ON \
 	-DANKAROS_SHELL_TESTS=OFF
 
-# Başlat panelindeki ve alt çubuktaki uygulamaların listesi (docs/uygulama-listesi.md)
+# Başlat panelindeki ve alt çubuktaki uygulamaların listesi (docs/uygulama-listesi.md) ve paket
+# servisinin okuduğu mağaza listesi (docs/paket-merkezi.md)
 define ANKAROS_SHELL_INSTALL_APPS
 	$(INSTALL) -D -m 644 $(@D)/qml/Ankaros/System/apps.json $(TARGET_DIR)/etc/ankaros/apps.json
+	$(INSTALL) -D -m 644 $(@D)/qml/Ankaros/System/magaza.tsv 		$(TARGET_DIR)/usr/share/ankaros/magaza.tsv
 endef
 ANKAROS_SHELL_POST_INSTALL_TARGET_HOOKS += ANKAROS_SHELL_INSTALL_APPS
 

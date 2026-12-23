@@ -47,6 +47,8 @@ class Appearance : public QObject
     // Klavye düzeni: "tr" (Türkçe Q), "tr-f" (Türkçe F) ya da "us" (İngilizce ABD). Compositor
     // anında uygular, oturum yöneticisi sonraki açılışlarda (giriş ekranı dahil) baştan verir.
     Q_PROPERTY(QString keyboardLayout READ keyboardLayout WRITE setKeyboardLayout NOTIFY changed)
+    // İlk açılıştaki uygulama seçimi bitti ya da geçildi (docs/paket-merkezi.md)
+    Q_PROPERTY(bool setupDone READ setupDone WRITE setSetupDone NOTIFY changed)
     // Son kullanılan uygulamalar, en yeniden eskiye: [{ app: "Terminal", time: Date }, ...]
     // Başlat panelinin "Son kullanılanlar" bölümü. noteAppUsed() ile eklenir.
     Q_PROPERTY(QVariantList recentApps READ recentApps NOTIFY changed)
@@ -71,6 +73,7 @@ public:
     QString clockFormat() const { return m_clockFormat; }
     bool showDate() const { return m_showDate; }
     QString keyboardLayout() const { return m_keyboardLayout; }
+    bool setupDone() const { return m_setupDone; }
     QVariantList recentApps() const;
     QString settingsRequest() const { return m_settingsRequest; }
 
@@ -85,6 +88,7 @@ public:
     void setClockFormat(const QString &format);
     void setShowDate(bool show);
     void setKeyboardLayout(const QString &layout);
+    void setSetupDone(bool done);
     Q_INVOKABLE void noteAppUsed(const QString &app);
     Q_INVOKABLE void requestSettingsPage(const QString &page);
 
@@ -115,4 +119,5 @@ private:
     bool m_customPinnedApps = false;
     QString m_clockFormat = QStringLiteral("24");
     bool m_showDate = true;
+    bool m_setupDone = false;
 };

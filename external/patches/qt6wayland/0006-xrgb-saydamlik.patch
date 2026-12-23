@@ -1,0 +1,23 @@
+qtwaylandcompositor: XRGB8888 resimlerin boş baytını doldur
+
+XRGB8888'de dördüncü bayt anlamsızdır, uygulama oraya ne isterse yazar. Qt'nin Format_RGB32'si ise 0xff olmasını
+bekler ve resmi olduğu gibi dokuya yükler. XWayland bu baytı 0 bırakınca, pencere bir katmana (köşe
+maskesi) çizildiğinde saydam sayılıyor ve renkler arkadakine ekleniyordu: VLC'de video bembeyaz görünüyordu.
+
+diff -ru a/src/compositor/compositor_api/qwaylandquickitem.cpp b/src/compositor/compositor_api/qwaylandquickitem.cpp
+--- a/src/compositor/compositor_api/qwaylandquickitem.cpp
++++ b/src/compositor/compositor_api/qwaylandquickitem.cpp
+@@ -388,7 +388,12 @@
+         m_sgTex = nullptr;
+         if (m_ref.hasBuffer()) {
+             if (buffer.isSharedMemory()) {
+-                m_sgTex = surfaceItem->window()->createTextureFromImage(buffer.image());
++                QImage image = buffer.image();
++                if (image.format() == QImage::Format_RGB32) {
++                    image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
++                    image.reinterpretAsFormat(QImage::Format_RGB32);
++                }
++                m_sgTex = surfaceItem->window()->createTextureFromImage(image);
+             } else {
+ #if QT_CONFIG(opengl)
+                 QQuickWindow::CreateTextureOptions opt;

@@ -35,6 +35,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             packages.cpp
             rpmpackage.h
             rpmpackage.cpp
+            storecatalog.h
+            storecatalog.cpp
+            storedata.h
+            storedata.cpp
     )
 else()
     set_source_files_properties(Session.qml Network.qml SystemInfo.qml Battery.qml Audio.qml Packages.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -51,6 +55,10 @@ else()
         SOURCES
             appcatalog.h
             appcatalog.cpp
+            storecatalog.h
+            storecatalog.cpp
+            storedata.h
+            storedata.cpp
     )
 endif()
 
@@ -58,6 +66,13 @@ endif()
 qt_add_resources(ankaros_system "apps"
     PREFIX "/qt/qml/Ankaros/System"
     FILES apps.json
+)
+
+# Mağaza: seçilmiş uygulamalar ve simgeleri (docs/paket-merkezi.md, "Katalog")
+file(GLOB store_icons RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS magaza/*.png)
+qt_add_resources(ankaros_system "store"
+    PREFIX "/qt/qml/Ankaros/System"
+    FILES magaza.tsv ${store_icons}
 )
 
 target_link_libraries(ankaros_system PRIVATE Qt6::Quick)

@@ -1,5 +1,6 @@
 // ank-paket: ank kur, kaldir ve liste komutlarını ankaros-apps servisine iletir. Şifreyi
 // terminalden okur, ank kabuk betiği olduğu için Unix soketine kendisi bağlanamaz.
+#include "appstore.h"
 #include "protocol.h"
 
 #include <algorithm>
@@ -110,7 +111,7 @@ int openWindowsFile(const std::string &path)
 
 int usage()
 {
-    fputs("Kullanım: ank kur DOSYA | ank kaldir PAKET | ank liste\n", stderr);
+    fputs("Kullanım: ank kur DOSYA ya da AD | ank kaldir PAKET | ank liste\n", stderr);
     return 2;
 }
 
@@ -129,11 +130,17 @@ int main(int argc, char *argv[])
         std::string target = argv[2];
         if (name == "kur") {
             char resolved[PATH_MAX];
-            if (!realpath(argv[2], resolved)) {
+            // Yolu ya da paket uzantısı olmayan ad depodan kurulur: ank kur firefox
+            const bool path = target.find('/') != std::string::npos ||
+                              packageKind(target) != PackageKind::Unknown;
+            if (!path) {
+                command[0] = "depo-kur";
+            } else if (!realpath(argv[2], resolved)) {
                 fprintf(stderr, "ank: dosya bulunamadı: %s\n", argv[2]);
                 return 1;
+            } else {
+                target = resolved;
             }
-            target = resolved;
         }
         if (target.find_first_of("\t\n") != std::string::npos) {
             fputs("ank: dosya adında sekme ya da satır sonu olamaz\n", stderr);

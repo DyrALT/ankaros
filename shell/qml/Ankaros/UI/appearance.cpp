@@ -75,6 +75,7 @@ void Appearance::load()
     const bool customPinnedApps = m_settings.contains(QStringLiteral("pinnedApps"));
     const QString clockFormat = text("clockFormat", "24");
     const bool showDate = flag("showDate", true);
+    const bool setupDone = flag("setupDone", false);
     QString keyboardLayout = text("keyboardLayout", "tr");
     const QStringList recentApps = m_settings.value(QStringLiteral("recentApps")).toStringList();
     const QString settingsRequest = text("settingsRequest", "");
@@ -101,7 +102,7 @@ void Appearance::load()
         wallpaper == m_wallpaper && wallpaperOnLock == m_wallpaperOnLock &&
         accentMode == m_accentMode && accentColor == m_accentColor && pinnedApps == m_pinnedApps &&
         customPinnedApps == m_customPinnedApps && clockFormat == m_clockFormat &&
-        showDate == m_showDate && keyboardLayout == m_keyboardLayout &&
+        showDate == m_showDate && setupDone == m_setupDone && keyboardLayout == m_keyboardLayout &&
         recentApps == m_recentApps && settingsRequest == m_settingsRequest)
         return;
     m_darkMode = darkMode;
@@ -115,6 +116,7 @@ void Appearance::load()
     m_customPinnedApps = customPinnedApps;
     m_clockFormat = clockFormat;
     m_showDate = showDate;
+    m_setupDone = setupDone;
     m_keyboardLayout = keyboardLayout;
     m_recentApps = recentApps;
     m_settingsRequest = settingsRequest;
@@ -214,6 +216,14 @@ void Appearance::setClockFormat(const QString &format)
 {
     if (assign(m_clockFormat, format)) {
         write(QStringLiteral("clockFormat"), format);
+        emit changed();
+    }
+}
+
+void Appearance::setSetupDone(bool done)
+{
+    if (assign(m_setupDone, done)) {
+        write(QStringLiteral("setupDone"), done);
         emit changed();
     }
 }

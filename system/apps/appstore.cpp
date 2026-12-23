@@ -344,4 +344,59 @@ std::string formatCatalog(const std::vector<InstalledApp> &apps)
     return text + (first ? "]\n}\n" : "\n    ]\n}\n");
 }
 
+namespace {
+
+std::vector<std::string> splitText(std::string_view text, char separator)
+{
+    std::vector<std::string> parts;
+    for (size_t start = 0; start <= text.size();) {
+        const size_t end = std::min(text.find(separator, start), text.size());
+        if (end > start)
+            parts.emplace_back(text.substr(start, end - start));
+        start = end + 1;
+    }
+    return parts;
+}
+
+} // namespace
+
+std::vector<StoreEntry> parseStore(std::string_view text)
+{
+    std::vector<StoreEntry> store;
+    for (const std::string &line : splitText(text, '\n')) {
+        const std::vector<std::string> fields = splitText(line, '\t');
+        if (line.front() == '#' || fields.size() < 3)
+            continue;
+        StoreEntry entry{fields[0], fields[1], splitText(fields[2], ' ')};
+        const bool valid = validPackageName(entry.id, PackageKind::Deb) &&
+                           std::all_of(entry.packages.begin(), entry.packages.end(),
+                                       [](const std::string &package) {
+                                           return validPackageName(package, PackageKind::Deb);
+                                       });
+        if (valid && !entry.packages.empty())
+            store.push_back(std::move(entry));
+    }
+    return store;
+}
+
+const StoreEntry *findStoreEntry(const std::vector<StoreEntry> &store, std::string_view name)
+{
+    const auto it = std::find_if(store.begin(), store.end(), [&](const StoreEntry &entry) {
+        return entry.id == name || entry.packages.front() == name;
+    });
+    return it == store.end() ? nullptr : &*it;
+}
+
+std::vector<std::string> parseStoreRequest(std::string_view text)
+{
+    std::vector<std::string> names;
+    for (std::string &name : splitText(text, ',')) {
+        if (!validPackageName(name, PackageKind::Deb))
+            return {};
+        if (std::find(names.begin(), names.end(), name) == names.end())
+            names.push_back(std::move(name));
+    }
+    return names;
+}
+
 } // namespace ankaros

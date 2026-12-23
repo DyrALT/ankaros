@@ -1,0 +1,20 @@
+# Paket Merkezi'nin seçilmiş uygulamaları (docs/paket-merkezi.md, "Mağaza"). Sütunlar sekmeyle ayrılır:
+# kimlik, ad, Debian paketleri (ilki ana paket), tür, kategori, yayıncı, lisans, içindekiler,
+# ilk açılış (secili: işaretli, oner: listede, -: yok), indirme (MB), diskte (MB), açıklama
+# Boyutlar boş bir Debian 13 katmanına (arm64) önerilen paketler olmadan kurarak ölçüldü.
+firefox	Firefox	firefox-esr firefox-esr-l10n-tr	Web tarayıcısı	İnternet	Mozilla	MPL 2.0		secili	106	444	İnternette gezinmek için hızlı ve gizliliğe önem veren tarayıcı. Uzun destekli (ESR) sürümdür, güvenlik güncellemelerini Debian'dan alır.
+libreoffice	LibreOffice	libreoffice-common libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 libreoffice-l10n-tr hunspell-tr fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation	Belge, tablo, sunum	Ofis	The Document Foundation	MPL 2.0	Writer, Calc, Impress	secili	178	750	Belge, tablo ve sunum hazırlamak için ofis paketi. Word, Excel ve PowerPoint dosyalarını açar ve kaydeder.
+thunderbird	Thunderbird	thunderbird thunderbird-l10n-tr	E-posta	İnternet	Mozilla	MPL 2.0	E-posta, takvim, kişiler	oner	148	654	E-posta, takvim ve kişiler için tek uygulama. Birden çok hesabı birlikte yönetir.
+papers	Papers	papers adwaita-icon-theme librsvg2-common	PDF okuyucu	Ofis	GNOME	GPL 2+		secili	59	253	PDF belgelerini okumak, içlerinde aramak ve üzerlerine not almak için.
+vlc	VLC	vlc vlc-l10n vlc-plugin-pipewire qtwayland5	Video ve müzik	Medya	VideoLAN	GPL 2+		secili	134	550	Neredeyse bütün video ve ses biçimlerini ek bir şey kurmadan oynatır.
+gimp	GIMP	gimp adwaita-icon-theme librsvg2-common	Resim düzenleme	Medya	GIMP Ekibi	GPL 3+		oner	110	502	Fotoğraf düzeltmek ve katmanlarla resim hazırlamak için ayrıntılı bir düzenleyici.
+loupe	Loupe	loupe adwaita-icon-theme librsvg2-common	Resim göstericisi	Medya	GNOME	GPL 3+		secili	45	215	Resimleri açar, yakınlaştırır ve aynı klasördekiler arasında gezdirir.
+gnome-text-editor	Metin Düzenleyici	gnome-text-editor adwaita-icon-theme librsvg2-common	Metin dosyaları	Ofis	GNOME	GPL 3+		secili	45	200	Not almak, düz metin ve kod dosyalarını düzenlemek için sade bir uygulama. Kaydedilmemiş yazıları da hatırlar.
+chromium	Chromium	chromium chromium-l10n chromium-sandbox	Web tarayıcısı	İnternet	The Chromium Authors	BSD 3		-	207	887	Google Chrome'un temelindeki açık kaynaklı tarayıcı.
+transmission	Transmission	transmission-gtk adwaita-icon-theme librsvg2-common	Torrent indirme	İnternet	Transmission Project	GPL 2+, MIT		-	35	159	Torrent dosyalarını ve magnet bağlantılarını indirmek için küçük ve sade bir uygulama.
+filezilla	FileZilla	filezilla adwaita-icon-theme librsvg2-common	Sunucuya dosya aktarma	İnternet	Tim Kosse	GPL 2+		-	43	198	FTP ve SFTP sunucularıyla dosya alışverişi yapar.
+inkscape	Inkscape	inkscape adwaita-icon-theme librsvg2-common	Çizim	Medya	Inkscape Projesi	GPL 3+		-	89	399	Logo, simge ve afiş gibi vektör çizimleri hazırlamak için. SVG dosyalarını açar ve kaydeder.
+kdenlive	Kdenlive	kdenlive qt6-wayland	Video düzenleme	Medya	KDE	GPL 3+		-	351	1412	Videoları kesip birleştirmek, geçiş ve başlık eklemek için çok kanallı düzenleyici.
+keepassxc	KeePassXC	keepassxc-full qtwayland5	Şifre kasası	Araçlar	KeePassXC Ekibi	GPL 3		-	84	356	Şifreleri tek bir ana şifreyle korunan, bu bilgisayarda duran bir dosyada saklar.
+gnome-calculator	Hesap Makinesi	gnome-calculator adwaita-icon-theme librsvg2-common	Hesap ve birim çevirme	Araçlar	GNOME	GPL 3+		-	37	170	Günlük, bilimsel ve programcı hesapları yapar, birimleri çevirir.
+file-roller	Arşiv Yöneticisi	file-roller 7zip adwaita-icon-theme librsvg2-common	Zip ve 7z dosyaları	Araçlar	GNOME	GPL 2+		-	36	161	Zip, 7z ve tar arşivlerini açar ve oluşturur.

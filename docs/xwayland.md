@@ -45,6 +45,8 @@ compositor'dan devralır ve aynı soketle bağlanır.
 - **Qt (`0003-xdg-output-3-done.patch`):** `zxdg_output_v1` 3'te ekranın mantıksal boyutu `wl_output.done` ile
   uygulanır, Qt bağlanma anında yalnızca `zxdg_output_v1.done` gönderiyordu. Xwayland ekranı 0x0 sanıyor, fare
   imleci (0,0)'a sabitleniyordu: X11 pencereleri açılıyor, klavye çalışıyor ama tıklanamıyordu.
+- **Qt (`0006-xrgb-saydamlik.patch`):** Xwayland'in XRGB resimlerinde kullanılmayan bayt 0 geliyor, Qt bunu
+  saydamlık sanıyordu: VLC'de video neredeyse beyaz görünüyordu.
 - **satellite (`external/patches/xwayland-satellite/`):** Ekranın adı `wl_output` 4'ün `name` olayıyla gelir, biz
   `wl_output` 2 sunuyoruz. satellite ad gelmeden pencere ekrana girince çöküyordu, yama adı isteğe bağlı yapar.
 

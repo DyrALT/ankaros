@@ -62,7 +62,7 @@ jobs:
           mkdir -p duman-testi ~/Masaüstü/Projeler
           touch ~/Masaüstü/notlar.md ~/Masaüstü/Özgeçmiş.pdf ~/Masaüstü/yedek.zip
           for args in "" "--launcher" "--all-apps" "--search koyu" "--calendar" "--quick-settings" "--context-menu" "--switcher" \
-            "--login --error" "--lock"; do
+            "--login --error" "--lock" "--first-run"; do
             name=$(echo "masaustu $args" | tr -s ' -' '_')
             xvfb-run -a -s "-screen 0 1440x900x24" build/shell/preview/ankaros-shell-preview $args \
               --screenshot "duman-testi/$name.png"
@@ -71,7 +71,7 @@ jobs:
             xvfb-run -a build/shell/apps/settings/ankaros-settings --page $page \
               --screenshot "duman-testi/ayarlar_$page.png"
           done
-          for page in apps layers; do
+          for page in discover apps layers; do
             xvfb-run -a build/shell/apps/packages/ankaros-packages --page $page \
               --screenshot "duman-testi/paketler_$page.png"
           done

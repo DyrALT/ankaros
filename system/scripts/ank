@@ -3,6 +3,7 @@
 #
 #   ank kur DOSYA                       .deb, .rpm ya da AppImage kurar, başlat panelinde görünür.
 #                                       .exe ve .msi dosyalarını Windows katmanında açar
+#   ank kur AD                          uygulamayı Debian deposundan kurar, ör. ank kur firefox
 #   ank kaldir PAKET                    ank ile kurulan paketi kaldırır (iki katmanda da varsa:
 #                                       fedora/PAKET)
 #   ank liste                           ank ile kurulan paketler
@@ -212,7 +213,7 @@ case "${1:-}" in
   kur|kaldir|liste) exec /usr/libexec/ankaros/ank-paket "$@" ;;
 esac
 
-[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 2 ] && [ "$1" = katman ] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 command="$2"
 shift 2
 case "$command" in

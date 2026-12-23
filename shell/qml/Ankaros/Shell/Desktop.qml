@@ -32,6 +32,17 @@ Item {
     property var battery: null
     // Ses (Ankaros.System Audio): available, volume (0-100), muted. Ses aygıtı yoksa simgesi görünmez.
     property var audio: null
+    // İlk açılıştaki uygulama seçimi için (Ankaros.System Packages ve StoreCatalog). Verilmezse
+    // seçim ekranı gösterilmez.
+    property var packages: null
+    property var store: null
+    // Seçim ekranı açık mı. Ağ ayarları açılınca bağlantı gelene kadar kapanır.
+    readonly property bool firstRunVisible: firstRunWanted && !waitingForNetwork
+    property bool firstRunWanted: false
+    property bool waitingForNetwork: false
+    // Kurma sürerken paket listesi değişir, bu yüzden karar bir kez, liste ilk geldiğinde verilir.
+    // Uygulaması olan sistemde (güncellenen kurulum) ekran hiç gösterilmez.
+    readonly property bool packagesReady: packages?.available ?? false
     // Ekran kilitli mi. lock() kilitler, kilidi doğru şifre açar.
     property bool locked: false
 
@@ -87,6 +98,25 @@ Item {
     // Alt+Tab geçişinde bir pencereye tıklandı
     signal switcherActivated(int index)
 
+    onPackagesReadyChanged: startFirstRun()
+    Component.onCompleted: startFirstRun()
+
+    function startFirstRun() {
+        if (!packagesReady || firstRunWanted || Appearance.setupDone)
+            return;
+        if (packages.apps.length > 0)
+            Appearance.setupDone = true;
+        else
+            showFirstRun();
+    }
+
+    function showFirstRun() {
+        closePanels();
+        // Klavye pencerelerden masaüstüne geçsin
+        filesActivated();
+        firstRunWanted = true;
+    }
+
     function nextZ() {
         return ++topZ;
     }
@@ -115,7 +145,7 @@ Item {
     // Masaüstü menüsünü bir noktada aç (sahne koordinatları). Başka paneller kapanır, menü ekranın
     // ve alt çubuğun dışına taşmaz.
     function showContextMenu(position) {
-        if (locked || switcher.visible)
+        if (locked || switcher.visible || firstRunVisible)
             return;
         closePanels();
         desktopMenu.canPaste = filesVisible && FileManager.clipboardHasFiles();
@@ -126,7 +156,7 @@ Item {
 
     // Panellerden birini aç ya da açıksa kapat, diğerlerini kapat
     function togglePanel(panel) {
-        if (locked)
+        if (locked || firstRunVisible)
             return;
         const wasOpen = panel.open;
         closePanels();
@@ -159,7 +189,7 @@ Item {
     // Sahnedeki bir nokta masaüstünün kendi arayüzünde mi (alt çubuk, açık paneller, pencere geçişi).
     // Öyleyse o noktaya tıklamak arkadaki pencereyi öne getirmez.
     function shellAt(position) {
-        if (switcher.visible || root.locked || desktopFiles.busy)
+        if (switcher.visible || root.locked || firstRunVisible || desktopFiles.busy)
             return true;
         for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu]) {
             if (item.visible && item.contains(item.mapFromItem(null, position)))
@@ -451,6 +481,34 @@ Item {
         id: fileOverlay
 
         anchors.fill: parent
+    }
+
+    FirstRun {
+        anchors.fill: parent
+        visible: root.firstRunVisible
+        packages: root.packages
+        store: root.store
+        online: root.network?.connected || root.network?.wifiConnected || false
+        backdrop: scene
+        onDone: {
+            Appearance.setupDone = true;
+            root.firstRunWanted = false;
+        }
+        onNetworkRequested: {
+            root.waitingForNetwork = true;
+            root.settingsRequested("network");
+        }
+        onLaunchRequested: name => {
+            Appearance.setupDone = true;
+            root.firstRunWanted = false;
+            root.launch(name);
+        }
+        onOnlineChanged: {
+            if (online && root.waitingForNetwork) {
+                root.waitingForNetwork = false;
+                root.filesActivated();
+            }
+        }
     }
 
     // Kilit ekranı her şeyin üstünde. Arkasındaki sahne bulanık görünür.

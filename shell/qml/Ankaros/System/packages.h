@@ -21,7 +21,8 @@ class Packages : public QObject
     Q_PROPERTY(QVariantList apps READ apps NOTIFY changed)
     // { id, title, installed, count, size (KiB) }
     Q_PROPERTY(QVariantList layers READ layers NOTIFY changed)
-    // Süren iş: { kind, name, stage, percent (-1: bilinmiyor), step, total, stoppable }, yoksa boş
+    // Süren iş: { kind, name, stage, percent (-1: bilinmiyor), step, total, stoppable,
+    // remaining (depo-kur: sıradakilerin kimlikleri) }, yoksa boş
     Q_PROPERTY(QVariantMap job READ job NOTIFY changed)
     // Başarısız olan son iş: { kind, target, title, message }, yoksa boş
     Q_PROPERTY(QVariantMap failure READ failure NOTIFY failureChanged)
@@ -45,7 +46,8 @@ public:
     // Dosyanın bilgileri: { package, version, maintainer, size (KiB), layer (katman kimliği), error
     // }
     Q_INVOKABLE QVariantMap info(const QString &path) const;
-    // kind: kur (target: dosya yolu), kaldir (katman kimliği/paket), katman-kur,
+    // kind: kur (target: dosya yolu), depo-kur (katalog kimlikleri ya da paket adları, virgülle),
+    // kaldir (katman kimliği/paket), katman-kur,
     // katman-sil, katman-guncelle (katman kimliği)
     Q_INVOKABLE void start(const QString &kind, const QString &target, const QString &title,
                            const QString &password);

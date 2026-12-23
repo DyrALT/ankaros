@@ -21,6 +21,7 @@
 //   --calendar           takvimi açık göster
 //   --quick-settings     hızlı ayarları açık göster
 //   --context-menu       masaüstünün sağ tık menüsünü açık göster
+//   --first-run          ilk açılıştaki uygulama seçimini göster
 //   --login              giriş ekranını göster (compositor --login gibi). Şifre: ankaros
 //   --lock               masaüstünü kilitli olarak başla. Şifre: ankaros
 //   --error              giriş ya da kilit ekranını "Şifre yanlış" durumunda göster
@@ -62,7 +63,7 @@ Window {
     Binding {
         target: AppImages
         property: "map"
-        value: AppCatalog.icons
+        value: Object.assign({}, StoreCatalog.icons, AppCatalog.icons)
     }
 
     // Ekran görüntüsünün alındığı öğe: masaüstü ya da giriş ekranı
@@ -82,6 +83,9 @@ Window {
         network: Network
         battery: Battery
         audio: Audio
+        store: StoreCatalog
+        packages: Packages
+        firstRunWanted: window.args.includes("--first-run")
         locked: window.args.includes("--lock")
         startMenuOpen: window.args.includes("--launcher")
         calendarOpen: window.args.includes("--calendar")

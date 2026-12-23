@@ -31,6 +31,26 @@ static void recognizesPackages()
     CHECK(!validPackageName("a b", PackageKind::Deb));
 }
 
+static void readsStore()
+{
+    const auto store = parseStore("# yorum\n"
+                                  "firefox\tFirefox\tfirefox-esr firefox-esr-l10n-tr\tWeb\n"
+                                  "bozuk\tBozuk\t-o\n"
+                                  "eksik\n\n"
+                                  "vlc\tVLC\tvlc\n");
+    CHECK_EQ(store.size(), 2u);
+    CHECK_EQ(store[0].packages.size(), 2u);
+    CHECK_EQ(findStoreEntry(store, "firefox")->name, "Firefox");
+    CHECK_EQ(findStoreEntry(store, "firefox-esr")->id, "firefox");
+    CHECK(!findStoreEntry(store, "firefox-esr-l10n-tr"));
+
+    CHECK_EQ(parseStoreRequest("firefox,vlc,firefox").size(), 2u);
+    CHECK(parseStoreRequest("").empty());
+    // Komut satırına verilen adlar: seçenek ya da yol olamaz
+    CHECK(parseStoreRequest("vlc,-o=x").empty());
+    CHECK(parseStoreRequest("vlc,/etc/passwd").empty());
+}
+
 static void readsDesktopFiles()
 {
     const DesktopEntry entry = parseDesktopEntry("# yorum\r\n"
@@ -521,6 +541,7 @@ int main()
     readsAppImages();
     readsProgress();
     recognizesPackages();
+    readsStore();
     readsDesktopFiles();
     makesAppRecords();
     savesRecords();

@@ -129,6 +129,8 @@ parçalar. `Ankaros.System` (`shell/qml/Ankaros/System/`) sistem servislerinin i
 | `PasswordField.qml`, `Avatar.qml`, `BigClock.qml`, `ErrorPill.qml` | Şifre alanı, avatar, büyük saat, hata balonu | `Şifre alanı`, `Oturum kartı` |
 | `GlassIconButton.qml`, `LockBackground.qml` | Giriş ekranının cam düğmeleri, bulanık arka plan | |
 | `PowerMenu.qml` | Başlat panelindeki güç menüsü | Güç menüsü |
+| `StoreCard.qml`, `StoreIcon.qml`, `CheckMark.qml`, `ChoiceChip.qml` | Mağaza kartı, uygulama simgesi, seçim kutusu, kategori düğmesi | `Mağaza kartı`, `Uygulama simgesi`, `Seçim kutusu`, `Kategori` |
+| `FirstRun.qml` | İlk açılıştaki uygulama seçimi | "Faz 7 · Mağaza" sayfası |
 | `DesktopMenu.qml` | Boş masaüstüne sağ tıklayınca açılan menü ([masaustu-menusu.md](masaustu-menusu.md)) | Figma'da çizilmedi, güç menüsüyle aynı stil |
 
 ### Tasarım ilkeleri

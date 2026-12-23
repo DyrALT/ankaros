@@ -67,7 +67,8 @@ QtObject {
         }
         clearFailure();
         request = { kind: kind, target: target, title: title };
-        job = { kind: kind, name: kind === "kur" ? title : target, stage: qsTr("İndiriliyor"), percent: 0, step: 1, total: 2, stoppable: true };
+        const [first, ...rest] = target.split(",");
+        job = { kind: kind, name: kind === "kur" ? title : kind === "depo-kur" ? first : target, remaining: rest, stage: qsTr("İndiriliyor"), percent: 0, step: 1, total: 2, stoppable: true };
         started();
         timer.start();
     }
@@ -76,6 +77,18 @@ QtObject {
         const next = Object.assign({}, job);
         next.percent += 20;
         if (next.percent > 100) {
+            if (next.step === 2 && next.kind === "depo-kur") {
+                const entry = StoreCatalog.entry(next.name);
+                const name = entry.name ?? next.name;
+                apps = apps.concat([{ package: entry.package ?? next.name, name: name, layer: "Debian 13",
+                                      layerId: "debian", version: "1.0", size: 1024 * (entry.disk ?? 40),
+                                      launchable: true }]);
+                if (next.remaining.length > 0) {
+                    job = { kind: "depo-kur", name: next.remaining[0], remaining: next.remaining.slice(1),
+                            stage: qsTr("İndiriliyor"), percent: 0, step: 1, total: 2, stoppable: true };
+                    return;
+                }
+            }
             if (next.step === 2 || request.title === "zoom") {
                 finish();
                 return;

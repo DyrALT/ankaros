@@ -207,6 +207,8 @@ AnkarosCompositor {
                 network: Network
                 battery: Battery
                 audio: Audio
+                packages: Session.greeter ? null : Packages
+                store: Session.greeter ? null : StoreCatalog
                 visible: !Session.greeter
                 filesVisible: !Session.greeter
                 windowAt: position => compositor.windowAt(position)
@@ -223,7 +225,7 @@ AnkarosCompositor {
                         if (!w.minimized && !w.closing && (!top || w.z > top.z))
                             top = w;
                     }
-                    return top !== null && top.maximized;
+                    return top !== null && (top.maximized || top.fullscreen);
                 }
                 snapPreview: {
                     const dragged = compositor.windows.find(w => w.snapZone !== "");
@@ -493,7 +495,7 @@ AnkarosCompositor {
     Binding {
         target: AppImages
         property: "map"
-        value: AppCatalog.icons
+        value: Object.assign({}, StoreCatalog.icons, AppCatalog.icons)
     }
 
     CursorShapeManager {}
