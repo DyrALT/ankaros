@@ -19,8 +19,8 @@ FIRMWARE="${TARGET_DIR}/lib/firmware"
 if [ -d "$FIRMWARE" ]; then
   # Intel'in her kart için birçok sürümü var, sürücü desteklediği en yenisini yükler: son ikisi kalır
   if [ -d "$FIRMWARE/intel/iwlwifi" ]; then
-    (cd "$FIRMWARE/intel/iwlwifi" && ls | sed -nE 's/^(.*)-([0-9]+)\.ucode$/\1 \2/p' | sort -k1,1 -k2,2nr \
-      | awk '++count[$1] > 2 { print $1 "-" $2 ".ucode" }' | xargs -r rm -f)
+    (cd "$FIRMWARE/intel/iwlwifi" && find . -name '*.ucode' | sed -nE 's/^(.*)-([0-9]+)\.ucode$/\1 \2/p' \
+      | sort -k1,1 -k2,2nr | awk '++count[$1] > 2 { print $1 "-" $2 ".ucode" }' | xargs -r rm -f)
   fi
   find "$FIRMWARE" -type f ! -name '*.zst' ! -name 'regulatory.db*' \
     -exec "${HOST_DIR}/bin/zstd" -19 -T0 -q -f --rm {} +
