@@ -24,12 +24,17 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
   Windows katmanında açılıyor ([docs/dosyalar.md](docs/dosyalar.md)).
 - Masaüstünde dosyalar: `~/Masaüstü`'ndekiler masaüstünde görünüyor, pencerelerle masaüstü arasında sürüklenebiliyor ve
   kopyalanıp yapıştırılabiliyor. Sağ tık menüsüne Yeni klasör, Yeni metin dosyası ve Yapıştır eklendi.
+- Wi-Fi: yaygın Intel, Realtek, MediaTek, Qualcomm ve Broadcom kartlarının sürücüleri ve firmware'leri. Ağlar Ayarlar ›
+  Ağ'dan ve hızlı ayarlardan seçiliyor, kayıtlı ağlara kendiliğinden bağlanılıyor. Sanal kartla denendi, gerçek kartta
+  henüz denenmedi ([docs/ag.md](docs/ag.md), [karar 0024](docs/kararlar/0024-wifi.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Düzeltildi
 
 - Windows programları Retina ekranda (ölçek 2) yarı boyutta açılıyordu: ekran ölçeği artık Wine'a DPI olarak
   bildiriliyor.
+- Kablolu kartın adı `eth0` değilse (gerçek bilgisayarların çoğunda) ağ açılmıyordu, artık kart kendiliğinden bulunuyor.
+- Hızlı ayarlardaki kapalı kutucuklar açık temada koyu gri görünüyordu.
 - Simgesi yalnızca SVG olan uygulamalar (ör. Htop) genel simgeyle görünüyordu: imaja Qt'nin SVG okuyucusu eklendi.
 
 ## [0.6.0] - 2026-12-22

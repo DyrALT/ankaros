@@ -19,6 +19,9 @@ var paths = {
     package: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9",
     logo: "M5.5 19L12 5l6.5 14 M8.3 13.5h7.4",
     wifi: "M2.5 9a14 14 0 0 1 19 0 M5.5 12.5a9.5 9.5 0 0 1 13 0 M8.7 16a5 5 0 0 1 6.6 0 M12 19.5h.01",
+    // Zayıf sinyal: WifiIcon eksik dalgaları soluk çizer
+    wifi1: "M8.7 16a5 5 0 0 1 6.6 0 M12 19.5h.01",
+    wifi2: "M5.5 12.5a9.5 9.5 0 0 1 13 0 M8.7 16a5 5 0 0 1 6.6 0 M12 19.5h.01",
     battery: "M4.5 7h13a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-5a2.5 2.5 0 0 1 2.5 -2.5Z M22.5 10.5v3 M5.5 10.5v3 M9 10.5v3 M12.5 10.5v3",
     // Ses: hoparlör ve 1-3 dalga (Windows 11'deki gibi), sessizken ve ses 0'dayken hoparlör ve çarpı
     volume1: "M11 5L6 9H3v6h3l5 4z M14.5 9.5a3.5 3.5 0 0 1 0 5",

@@ -1,25 +1,24 @@
-// ankaros-network: kablolu ağ servisi. Ayrıntılar: docs/ag.md, karar 0011.
+// ankaros-network: ağ servisi. Ayrıntılar: docs/ag.md, kararlar 0011 ve 0024.
 //
-// /etc/ankaros/network.conf'a göre eth0'ı DHCP (BusyBox udhcpc) ya da statik IP ile açar. Durumu
-// (kablo, adres, ağ geçidi, DNS) çekirdekten okur, netlink ile değişiklikleri fark eder ve
-// /run/ankaros/network.sock'a abone olan istemcilere (alt çubuk, Ayarlar › Ağ) gönderir.
+// Kablolu ağı /etc/ankaros/network.conf'a, Wi-Fi'yi /etc/ankaros/wifi.conf'a göre açar. Durumu
+// çekirdekten ve wpa_supplicant'tan okur, değişiklikleri /run/ankaros/network.sock'a abone olan
+// istemcilere (alt çubuk, Ayarlar › Ağ) gönderir.
 #include "config.h"
 #include "control.h"
+#include "link.h"
 #include "netconfig.h"
 #include "protocol.h"
+#include "wifi.h"
 
-#include <arpa/inet.h>
+#include <algorithm>
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
-#include <fcntl.h>
+#include <dirent.h>
 #include <grp.h>
-#include <ifaddrs.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
-#include <net/if.h>
 #include <pwd.h>
 #include <sys/epoll.h>
 #include <sys/signalfd.h>
@@ -33,66 +32,9 @@ using namespace ankaros;
 namespace {
 
 constexpr const char *configPath = "/etc/ankaros/network.conf";
-constexpr const char *interfaceName = "eth0";
 constexpr double refreshDelay = 0.3; // ardışık netlink olaylarını tek güncellemede topla
 constexpr double periodicRefresh =
     5.0; // resolv.conf gibi netlink'in bildirmediği değişiklikler için
-
-double now()
-{
-    timespec time{};
-    clock_gettime(CLOCK_MONOTONIC, &time);
-    return static_cast<double>(time.tv_sec) + static_cast<double>(time.tv_nsec) / 1e9;
-}
-
-void say(const std::string &message)
-{
-    printf("%s\n", message.c_str());
-    fflush(stdout);
-}
-
-pid_t spawn(const std::vector<std::string> &arguments)
-{
-    std::vector<char *> argv;
-    for (const std::string &argument : arguments)
-        argv.push_back(const_cast<char *>(argument.c_str()));
-    argv.push_back(nullptr);
-    const pid_t pid = fork();
-    if (pid == 0) {
-        sigset_t none;
-        sigemptyset(&none);
-        sigprocmask(SIG_SETMASK, &none, nullptr);
-        execvp(argv[0], argv.data());
-        _exit(127);
-    }
-    return pid;
-}
-
-// Kısa komutu (ip) çalıştırıp bitmesini bekler
-bool run(const std::vector<std::string> &arguments)
-{
-    const pid_t pid = spawn(arguments);
-    int status = 0;
-    if (pid < 0 || waitpid(pid, &status, 0) != pid)
-        return false;
-    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
-}
-
-std::string readTrimmed(const std::string &path)
-{
-    std::string text;
-    readFile(path, text);
-    return std::string(trim(text));
-}
-
-bool writeText(const char *path, const std::string &text)
-{
-    FILE *file = fopen(path, "w");
-    if (!file)
-        return false;
-    const bool ok = fputs(text.c_str(), file) >= 0;
-    return fclose(file) == 0 && ok;
-}
 
 // Kullanıcı netdev grubunda mı (ağ ayarını değiştirme yetkisi)
 bool inNetdevGroup(uid_t uid)
@@ -114,25 +56,60 @@ bool inNetdevGroup(uid_t uid)
     return false;
 }
 
+// Bilgisayardaki ağ kartları. Kablolu kartın adı bilgisayara göre değişir (eth0, enp3s0).
+struct Cards
+{
+    std::string wired;
+    std::string wifi;
+};
+
+Cards findCards()
+{
+    const std::string root = "/sys/class/net/";
+    std::vector<std::string> names;
+    if (DIR *directory = opendir(root.c_str())) {
+        while (const dirent *entry = readdir(directory))
+            names.push_back(entry->d_name);
+        closedir(directory);
+    }
+    std::sort(names.begin(), names.end());
+    Cards cards;
+    for (const std::string &name : names) {
+        // Gerçek kartların device bağlantısı vardır (lo, köprü gibi sanal arayüzlerin yoktur)
+        if (access((root + name + "/device").c_str(), F_OK) != 0 ||
+            readTrimmed(root + name + "/type") != "1")
+            continue;
+        std::string &slot =
+            access((root + name + "/phy80211").c_str(), F_OK) == 0 ? cards.wifi : cards.wired;
+        if (slot.empty())
+            slot = name;
+    }
+    return cards;
+}
+
 class NetworkService
 {
 public:
+    NetworkService(int epollFd, Wifi::Finished finished)
+        : m_wifi(epollFd, std::move(finished))
+    {}
+
     void start();
     std::vector<std::string> status() const;
-    std::string apply(const NetworkConfig &config);
+    std::string apply(const NetworkConfig &config) { return m_wired.configure(config); }
+    Wifi &wifi() { return m_wifi; }
     void childExited(pid_t pid);
     void update(ControlServer &control);
     double timeout() const;
     void requestRefresh() { m_refreshAt = std::min(m_refreshAt, now() + refreshDelay); }
+    void refreshNow() { m_refreshAt = 0; }
     void shutdown();
 
 private:
-    void startDhcp();
-    void stopDhcp();
+    void syncCards();
 
-    NetworkConfig m_config;
-    pid_t m_dhcp = 0;
-    double m_dhcpRestartAt = -1;
+    Link m_wired{0};
+    Wifi m_wifi;
     double m_refreshAt = 0;
     std::vector<std::string> m_lastStatus;
 };
@@ -147,116 +124,62 @@ void NetworkService::start()
         say("network.conf geçersiz (" + error + "), DHCP kullanılıyor");
         config = {};
     }
+    m_wired.configure(config);
     run({"ip", "link", "set", "lo", "up"});
-    run({"ip", "link", "set", interfaceName, "up"});
-    apply(config);
+    syncCards();
 }
 
-void NetworkService::startDhcp()
+// Takılan ya da çıkarılan kartlar ve kablo
+void NetworkService::syncCards()
 {
-    // -f: ön planda kal, -S: günlüğü syslog'a yaz. Adresi, rotayı ve resolv.conf'u BusyBox'ın
-    // varsayılan betiği ayarlar (/usr/share/udhcpc/default.script).
-    m_dhcp = spawn({"udhcpc", "-f", "-S", "-i", interfaceName});
-    m_dhcpRestartAt = -1;
-    say("DHCP başladı (pid " + std::to_string(m_dhcp) + ")");
-}
-
-void NetworkService::stopDhcp()
-{
-    m_dhcpRestartAt = -1;
-    if (m_dhcp <= 0)
-        return;
-    // SIGTERM alan udhcpc adresi bırakmaz, -R olmadan çalıştığı için adresi aşağıda temizleriz
-    kill(m_dhcp, SIGTERM);
-    int status = 0;
-    waitpid(m_dhcp, &status, 0);
-    m_dhcp = 0;
-}
-
-std::string NetworkService::apply(const NetworkConfig &config)
-{
-    const std::string error = validateNetworkConfig(config);
-    if (!error.empty())
-        return error;
-    stopDhcp();
-    run({"ip", "addr", "flush", "dev", interfaceName});
-    m_config = config;
-    if (config.mode == "dhcp") {
-        startDhcp();
-    } else {
-        if (!run({"ip", "addr", "add", config.address, "dev", interfaceName}))
-            return "Adres ayarlanamadı";
-        if (!config.gateway.empty() && !run({"ip", "route", "replace", "default", "via",
-                                             config.gateway, "dev", interfaceName}))
-            return "Ağ geçidi ayarlanamadı";
-        if (!writeText("/etc/resolv.conf", formatResolvConf(config.dns)))
-            return "DNS ayarlanamadı";
-        say("statik adres: " + config.address);
+    const Cards cards = findCards();
+    m_wired.setInterface(cards.wired);
+    m_wifi.setInterface(cards.wifi);
+    const bool carrier =
+        !cards.wired.empty() && readTrimmed("/sys/class/net/" + cards.wired + "/carrier") == "1";
+    if (carrier && !m_wired.active()) {
+        const std::string error = m_wired.up(m_wired.config());
+        if (!error.empty())
+            say(cards.wired + ": " + error);
+    } else if (!carrier) {
+        m_wired.down();
     }
-    requestRefresh();
-    return {};
 }
 
 void NetworkService::childExited(pid_t pid)
 {
-    if (pid == m_dhcp) {
-        m_dhcp = 0;
-        say("udhcpc bitti, 2 sn sonra yeniden başlatılacak");
-        m_dhcpRestartAt = now() + 2.0;
-    }
+    m_wired.childExited(pid);
+    m_wifi.childExited(pid);
 }
 
 std::vector<std::string> NetworkService::status() const
 {
-    const std::string sys = std::string("/sys/class/net/") + interfaceName;
-    std::string address;
-    ifaddrs *list = nullptr;
-    if (getifaddrs(&list) == 0) {
-        for (ifaddrs *entry = list; entry; entry = entry->ifa_next) {
-            if (!entry->ifa_addr || entry->ifa_addr->sa_family != AF_INET ||
-                strcmp(entry->ifa_name, interfaceName) != 0)
-                continue;
-            char text[INET_ADDRSTRLEN];
-            inet_ntop(AF_INET, &reinterpret_cast<sockaddr_in *>(entry->ifa_addr)->sin_addr, text,
-                      sizeof text);
-            const uint32_t mask =
-                ntohl(reinterpret_cast<sockaddr_in *>(entry->ifa_netmask)->sin_addr.s_addr);
-            address = std::string(text) + "/" + std::to_string(__builtin_popcount(mask));
-            break;
-        }
-        freeifaddrs(list);
-    }
-    std::string route, resolv;
-    readFile("/proc/net/route", route);
-    readFile("/etc/resolv.conf", resolv);
-    std::string dns;
-    for (const std::string &server : nameservers(resolv))
-        dns += (dns.empty() ? "" : " ") + server;
-    std::string configDns;
-    for (const std::string &server : m_config.dns)
-        configDns += (configDns.empty() ? "" : " ") + server;
-
-    return {
-        std::string("interface\t") + interfaceName,
-        "carrier\t" + readTrimmed(sys + "/carrier"),
-        "mac\t" + readTrimmed(sys + "/address"),
-        "mode\t" + m_config.mode,
-        "address\t" + address,
-        "gateway\t" + defaultGateway(route, interfaceName),
-        "dns\t" + dns,
-        "config.address\t" + m_config.address,
-        "config.gateway\t" + m_config.gateway,
-        "config.dns\t" + configDns,
+    const NetworkConfig &config = m_wired.config();
+    std::vector<std::string> lines = {
+        "interface\t" + m_wired.interface(),
+        std::string("carrier\t") + (m_wired.active() ? "1" : "0"),
+        "mac\t" + m_wired.mac(),
+        "mode\t" + config.mode,
+        "address\t" + m_wired.address(),
+        "gateway\t" + m_wired.gateway(),
+        "dns\t" + m_wired.dns(),
+        "config.address\t" + config.address,
+        "config.gateway\t" + config.gateway,
+        "config.dns\t" + joinWords(config.dns),
     };
+    m_wifi.appendStatus(lines);
+    return lines;
 }
 
 void NetworkService::update(ControlServer &control)
 {
+    m_wired.update();
+    m_wifi.update();
     const double t = now();
-    if (m_dhcpRestartAt >= 0 && t >= m_dhcpRestartAt && m_config.mode == "dhcp")
-        startDhcp();
     if (t >= m_refreshAt) {
         m_refreshAt = t + periodicRefresh;
+        syncCards();
+        m_wifi.refresh();
         std::vector<std::string> current = status();
         if (current != m_lastStatus) {
             m_lastStatus = std::move(current);
@@ -268,14 +191,68 @@ void NetworkService::update(ControlServer &control)
 double NetworkService::timeout() const
 {
     double earliest = m_refreshAt;
-    if (m_dhcpRestartAt >= 0)
-        earliest = std::min(earliest, m_dhcpRestartAt);
+    for (double time : {m_wired.deadline(), m_wifi.deadline()}) {
+        if (time >= 0)
+            earliest = std::min(earliest, time);
+    }
     return std::max(0.0, earliest - now());
 }
 
 void NetworkService::shutdown()
 {
-    stopDhcp();
+    m_wifi.shutdown();
+    m_wired.down();
+}
+
+// Protokolde boş alan "-" ile yazılır (ardışık sekmeler tek sayılır)
+std::string field(const std::vector<std::string> &command, size_t index)
+{
+    return index < command.size() && command[index] != "-" ? command[index] : "";
+}
+
+// "dhcp" ya da "static ADRES GEÇİT DNS"
+NetworkConfig configFrom(const std::vector<std::string> &command, size_t index)
+{
+    NetworkConfig config;
+    config.mode = field(command, index);
+    if (config.mode == "static") {
+        config.address = field(command, index + 1);
+        config.gateway = field(command, index + 2);
+        config.dns = splitWords(field(command, index + 3));
+    }
+    return config;
+}
+
+// "wifi ..." komutları. Ağ adı onaltılıktır.
+ControlServer::Reply wifiCommand(Wifi &wifi, const std::vector<std::string> &command)
+{
+    ControlServer::Reply reply;
+    const std::string name = field(command, 1);
+    if (name == "on" || name == "off") {
+        reply.error = wifi.setEnabled(name == "on");
+        return reply;
+    }
+    if (name == "scan") {
+        reply.error = wifi.scan();
+        return reply;
+    }
+    std::string ssid;
+    if (!fromHex(field(command, 2), ssid) || ssid.empty()) {
+        reply.error = "Ağ adı geçersiz";
+    } else if (name == "connect") {
+        // Şifre "-" olabilir, field() kullanılmaz
+        reply.error = wifi.connect(ssid, command.size() > 3 ? command[3] : "");
+        reply.deferred = reply.error.empty();
+    } else if (name == "forget") {
+        reply.error = wifi.forget(ssid);
+    } else if (name == "autoconnect") {
+        reply.error = wifi.setAutoconnect(ssid, field(command, 3) == "yes");
+    } else if (name == "set") {
+        reply.error = wifi.configure(ssid, configFrom(command, 3));
+    } else {
+        reply.error = "bilinmeyen komut: wifi " + name;
+    }
+    return reply;
 }
 
 int openNetlink()
@@ -316,8 +293,12 @@ int main()
         epoll_ctl(epollFd, EPOLL_CTL_ADD, fd, &event);
     }
 
-    NetworkService service;
     ControlServer control;
+    NetworkService service(epollFd, [&control](const std::string &error) {
+        ControlServer::Reply reply;
+        reply.error = error;
+        control.complete(reply);
+    });
     mkdir("/run/ankaros", 0755);
     const bool listening = control.listen(
         networkSocketPath, epollFd, [&service](const std::vector<std::string> &command, uid_t uid) {
@@ -326,24 +307,26 @@ int main()
             if (name == "status" || name == "watch") {
                 reply.lines = service.status();
                 reply.subscribe = name == "watch";
-            } else if (name == "set" && command.size() >= 2) {
-                if (!inNetdevGroup(uid)) {
-                    reply.error = "Ağ ayarını değiştirme yetkiniz yok";
-                    return reply;
-                }
-                NetworkConfig config;
-                config.mode = command[1];
-                if (config.mode == "static") {
-                    config.address = command.size() > 2 ? command[2] : "";
-                    config.gateway = command.size() > 3 ? command[3] : "";
-                    config.dns = splitWords(command.size() > 4 ? command[4] : "");
-                }
-                reply.error = service.apply(config);
-                if (reply.error.empty() && !writeText(configPath, formatNetworkConfig(config)))
-                    reply.error = "Ayar kaydedilemedi";
-            } else {
-                reply.error = "bilinmeyen komut: " + name;
+                return reply;
             }
+            if (name != "set" && name != "wifi") {
+                reply.error = "bilinmeyen komut: " + name;
+                return reply;
+            }
+            if (!inNetdevGroup(uid)) {
+                reply.error = "Ağ ayarını değiştirme yetkiniz yok";
+                return reply;
+            }
+            if (name == "wifi") {
+                reply = wifiCommand(service.wifi(), command);
+            } else {
+                const NetworkConfig config = configFrom(command, 1);
+                reply.error = service.apply(config);
+                if (reply.error.empty() &&
+                    !replaceFile(configPath, formatNetworkConfig(config), 0644))
+                    reply.error = "Ayar kaydedilemedi";
+            }
+            service.refreshNow();
             return reply;
         });
     if (!listening) {
@@ -376,6 +359,8 @@ int main()
                         return 0;
                     }
                 }
+            } else if (service.wifi().handle(fd)) {
+                service.refreshNow();
             } else {
                 control.handle(fd);
             }

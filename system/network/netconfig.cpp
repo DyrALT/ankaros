@@ -25,6 +25,14 @@ std::vector<std::string> splitWords(std::string_view text)
     return words;
 }
 
+std::string joinWords(const std::vector<std::string> &words)
+{
+    std::string text;
+    for (const std::string &word : words)
+        text += (text.empty() ? "" : " ") + word;
+    return text;
+}
+
 NetworkConfig parseNetworkConfig(const std::string &text)
 {
     const Config config = parseConfig(text);
@@ -44,12 +52,9 @@ std::string formatNetworkConfig(const NetworkConfig &config)
         "mode = " +
         config.mode + "\n";
     if (config.mode == "static") {
-        std::string dns;
-        for (const std::string &server : config.dns)
-            dns += (dns.empty() ? "" : " ") + server;
         text += "address = " + config.address + "\n";
         text += "gateway = " + config.gateway + "\n";
-        text += "dns = " + dns + "\n";
+        text += "dns = " + joinWords(config.dns) + "\n";
     }
     return text;
 }
@@ -115,26 +120,44 @@ std::string defaultGateway(std::string_view procNetRoute, std::string_view inter
     return {};
 }
 
-std::vector<std::string> nameservers(std::string_view resolvConf)
+namespace {
+
+bool belongsTo(std::string_view line, std::string_view interface)
+{
+    return line.ends_with("# " + std::string(interface));
+}
+
+} // namespace
+
+std::vector<std::string> nameservers(std::string_view resolvConf, std::string_view interface)
 {
     std::vector<std::string> servers;
-    size_t start = 0;
-    while (start < resolvConf.size()) {
+    for (size_t start = 0; start < resolvConf.size();) {
         const size_t end = std::min(resolvConf.find('\n', start), resolvConf.size());
-        const std::vector<std::string> fields = splitWords(resolvConf.substr(start, end - start));
+        const std::string_view line = resolvConf.substr(start, end - start);
+        const std::vector<std::string> fields = splitWords(line);
         start = end + 1;
-        if (fields.size() >= 2 && fields[0] == "nameserver")
+        if (fields.size() >= 2 && fields[0] == "nameserver" && belongsTo(line, interface))
             servers.push_back(fields[1]);
     }
     return servers;
 }
 
-std::string formatResolvConf(const std::vector<std::string> &dns)
+std::string updateResolvConf(std::string_view resolvConf, std::string_view interface,
+                             const std::vector<std::string> &dns, bool first)
 {
-    std::string text = "# ankaros-network tarafından yazıldı\n";
+    std::string text;
+    for (size_t start = 0; start < resolvConf.size();) {
+        const size_t end = std::min(resolvConf.find('\n', start), resolvConf.size());
+        const std::string_view line = resolvConf.substr(start, end - start);
+        start = end + 1;
+        if (!belongsTo(line, interface))
+            text += std::string(line) + "\n";
+    }
+    std::string added;
     for (const std::string &server : dns)
-        text += "nameserver " + server + "\n";
-    return text;
+        added += "nameserver " + server + " # " + std::string(interface) + "\n";
+    return first ? added + text : text + added;
 }
 
 } // namespace ankaros

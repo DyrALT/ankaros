@@ -30,10 +30,15 @@ std::string validateNetworkConfig(const NetworkConfig &config);
 
 // /proc/net/route içeriğinden arayüzün varsayılan ağ geçidi, yoksa boş
 std::string defaultGateway(std::string_view procNetRoute, std::string_view interface);
-// resolv.conf içindeki nameserver satırları
-std::vector<std::string> nameservers(std::string_view resolvConf);
-std::string formatResolvConf(const std::vector<std::string> &dns);
+// resolv.conf'un bu arayüze ait nameserver satırları. Hangi satırın hangi arayüze ait olduğu,
+// BusyBox'ın udhcpc betiğindeki gibi satırın sonuna yazılır: "nameserver 1.1.1.1 # eth0".
+std::vector<std::string> nameservers(std::string_view resolvConf, std::string_view interface);
+// Bu arayüzün satırlarını dns ile değiştirir (boşsa siler), ötekilere dokunmaz. Yeni satırlar first
+// ise başa konur: sistem DNS'leri sırayla dener.
+std::string updateResolvConf(std::string_view resolvConf, std::string_view interface,
+                             const std::vector<std::string> &dns, bool first = false);
 
 std::vector<std::string> splitWords(std::string_view text);
+std::string joinWords(const std::vector<std::string> &words);
 
 } // namespace ankaros

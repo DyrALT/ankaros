@@ -17,6 +17,8 @@ const entries = [
       keywords: "alt çubuk sabitle uygulama sıra görev" },
     { title: "Saat ve tarih", page: "taskbar", pageTitle: "Alt çubuk",
       keywords: "saat tarih 24 12 biçim" },
+    { title: "Wi-Fi", page: "network", pageTitle: "Ağ",
+      keywords: "wifi wi-fi kablosuz ağ internet şifre bağlan modem" },
     { title: "Kablolu ağ", page: "network", pageTitle: "Ağ",
       keywords: "ağ internet kablo ethernet ip adres dns ağ geçidi dhcp bağlantı" },
     { title: "Şifre", page: "user", pageTitle: "Kullanıcı",

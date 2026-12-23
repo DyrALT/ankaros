@@ -1,0 +1,15 @@
+#!/bin/sh
+# udhcpc'nin varsayılan betiğinden sonra çalışır (/usr/share/udhcpc/default.script.d). Kabloyu Wi-Fi'nin önüne
+# alır: Wi-Fi'nin varsayılan rotası 600 önceliklidir, kablolu ağın DNS satırları resolv.conf'un başındadır.
+[ "$1" = bound ] || [ "$1" = renew ] || exit 0
+
+if [ -e "/sys/class/net/$interface/phy80211" ]; then
+  for gateway in $router; do
+    ip route del default via "$gateway" dev "$interface" 2> /dev/null
+    ip route replace default via "$gateway" dev "$interface" metric 600
+    break
+  done
+else
+  lines=$(grep "# $interface\$" /etc/resolv.conf; grep -v "# $interface\$" /etc/resolv.conf)
+  echo "$lines" > /etc/resolv.conf
+fi

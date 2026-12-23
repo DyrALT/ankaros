@@ -22,7 +22,12 @@ const char *usage =
     "  poweroff | reboot       sistemi kapat, yeniden başlat (root)\n"
     "  boot                    açılışta her adımın süresi\n"
     "  mark AD                 açılış süresine bir işaret ekle (ör. masaüstünün ilk karesi)\n"
-    "  session passwd          oturumdaki kullanıcının şifresini değiştir (şifreler stdin'den)\n";
+    "  session passwd          oturumdaki kullanıcının şifresini değiştir (şifreler stdin'den)\n"
+    "  network status          ağın durumu\n"
+    "  network wifi            çevredeki ve kayıtlı Wi-Fi ağları\n"
+    "  network wifi connect AD ağa bağlan (şifre stdin'den, kayıtlı ya da açık ağda boş)\n"
+    "  network wifi forget AD | on | off | scan\n"
+    "  network wifi autoconnect AD yes|no\n";
 
 std::vector<std::string> split(const std::string &line, char separator)
 {
@@ -199,6 +204,45 @@ bool readPasswordCommand(std::vector<std::string> &command)
     return true;
 }
 
+// Wi-Fi komutlarında ağ adı servise onaltılık gider (ad boşluk, sekme, her türlü bayt içerebilir),
+// şifre "session passwd"deki gibi stdin'den okunur
+bool prepareWifiCommand(std::vector<std::string> &command)
+{
+    if (command.size() < 3)
+        return true;
+    static const char digits[] = "0123456789abcdef";
+    std::string hex;
+    for (unsigned char c : command[2]) {
+        hex += digits[c >> 4];
+        hex += digits[c & 15];
+    }
+    command[2] = hex;
+    if (command[1] != "connect")
+        return true;
+    if (command.size() > 3) {
+        fputs("ankarosctl: şifre argüman olarak verilmez (ps'te görünür), stdin'den okunur\n",
+              stderr);
+        return false;
+    }
+    std::string password;
+    if (readPassword("Şifre (açık ya da kayıtlı ağ için boş): ", password) && !password.empty())
+        command.push_back(password);
+    wipe(password);
+    return true;
+}
+
+void printWifi(const std::vector<std::string> &lines)
+{
+    printf("%s %s %s %s\n", pad("AĞ", 32).c_str(), pad("SİNYAL", 8).c_str(),
+           pad("GÜVENLİK", 12).c_str(), "KAYITLI");
+    for (const std::string &line : lines) {
+        const auto f = split(line, '\t');
+        if (f[0] == "wifi.network" && f.size() >= 6)
+            printf("%s %s %s %s\n", pad(f[2], 32).c_str(), pad(f[3] + "/3", 8).c_str(),
+                   pad(f[4], 12).c_str(), f[5] == "1" ? "evet" : "");
+    }
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -225,12 +269,18 @@ int main(int argc, char *argv[])
             return 1;
     }
 
+    const bool wifi = network && command[0] == "wifi";
+    const bool wifiList = wifi && command.size() == 1;
+    if (wifiList)
+        command = {"status"};
+    else if (wifi && !prepareWifiCommand(command))
+        return 2;
     std::vector<std::string> lines;
     const char *socketPath = session   ? ankaros::sessionSocketPath
                              : network ? ankaros::networkSocketPath
                                        : ankaros::initSocketPath;
     const std::string error = ankaros::request(socketPath, command, lines);
-    if (session && command[0] == "passwd") {
+    if ((session && command[0] == "passwd") || wifi) {
         for (std::string &field : command)
             wipe(field);
     }
@@ -239,6 +289,10 @@ int main(int argc, char *argv[])
         return 1;
     }
     const bool init = !session && !network;
+    if (wifiList) {
+        printWifi(lines);
+        return 0;
+    }
     if (init && command[0] == "status")
         printStatus(lines);
     else if (init && command[0] == "boot")

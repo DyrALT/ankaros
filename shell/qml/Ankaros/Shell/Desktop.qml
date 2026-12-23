@@ -24,7 +24,7 @@ Item {
     // userName, autologin, lock(), unlock(), logout(), reboot(), poweroff(), setAutologin(), changePassword()
     // ve unlocked, unlockFailed, passwordUpdated, passwordUpdateFailed sinyalleri.
     property var session: null
-    // Kablolu ağın durumu ve ayarı (docs/ag.md). Compositor'da C++ Network nesnesi, önizlemede sahtesi.
+    // Ağın ve Wi-Fi'nin durumu ve ayarı (docs/ag.md). Compositor'da C++ Network nesnesi, önizlemede sahtesi.
     // Beklenen üyeler: available, interfaceName, carrier, connected, mode, address, gateway, dns, mac,
     // configAddress, configGateway, configDns, apply() ve applied, applyFailed sinyalleri.
     property var network: null
