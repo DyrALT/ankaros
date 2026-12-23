@@ -30,6 +30,10 @@ Hangover'da Wine'ın kendisi arm64'tür, yalnızca programın kendi kodu çevril
    okuyup `uygulamalar.json`'a ekler, başlat paneli dosyayı izler ([uygulama-listesi.md](uygulama-listesi.md)).
    Kısayoldaki komut kullanılmaz, listeye yalnızca kısayolun kimliği yazılır.
 
+4. Wine ekran ölçeğini X11'den öğrenmez. `ankaros-session` ölçeği `ANKAROS_OLCEK` ile verir, `ankaros-windows` onu
+   Wine'ın DPI ayarına (`LogPixels`: 96 ya da 192) yazar. Yalnızca ölçek değişince yazılır (`onek/.ankaros-olcek`),
+   `winecfg`'de seçilen DPI ezilmez.
+
 | Yer | İçerik |
 |---|---|
 | `/var/lib/ankaros/katmanlar/windows` | Katman: Debian ve Wine |
@@ -53,8 +57,12 @@ QEMU'da (aarch64), kullanıcı `ankaros` ile:
 - 7-Zip File Manager (x64) kısayolundan açıldı: Türkçe menüler, alt çubukta kendi simgesi.
 - Kaldırma penceresi iki programı da listeledi, kaldırılan program başlat panelinden de çıktı.
 - Paket Merkezi'nden `.exe` seçilince kurulum penceresi açıldı.
+- Retina ekranda (2880x1800, ölçek 2) kurulum penceresi ve File Manager normal boyutta: hem yeni kurulumda hem
+  96 DPI ile kurulmuş Wine'da.
 
-Denenmeyenler: x86_64 imajında Wine, `.msi`, 3B programlar, UTM (gerçek GPU).
+UTM'de 7-Zip'in x64 kurulum penceresi `ank kur` ile açıldı.
+
+Denenmeyenler: x86_64 imajında Wine, `.msi`, 3B programlar.
 
 ## Sınırlar
 

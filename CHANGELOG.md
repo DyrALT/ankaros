@@ -21,6 +21,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- Windows programları Retina ekranda (ölçek 2) yarı boyutta açılıyordu: ekran ölçeği artık Wine'a DPI olarak
+  bildiriliyor.
 - Simgesi yalnızca SVG olan uygulamalar (ör. Htop) genel simgeyle görünüyordu: imaja Qt'nin SVG okuyucusu eklendi.
 
 ## [0.6.0] - 2026-12-22

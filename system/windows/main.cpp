@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <climits>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -141,12 +142,17 @@ void scan(const Folders &f)
         close(lock);
 }
 
-// Komutu Windows katmanında başlatır
-pid_t start(const std::vector<std::string> &command)
+// Komutu Windows katmanında başlatır (quiet: çıktısı gösterilmez)
+pid_t start(const std::vector<std::string> &command, bool quiet = false)
 {
     const pid_t pid = fork();
     if (pid != 0)
         return pid;
+    if (quiet) {
+        const int null = open("/dev/null", O_RDWR | O_CLOEXEC);
+        dup2(null, STDOUT_FILENO);
+        dup2(null, STDERR_FILENO);
+    }
     std::vector<std::string> arguments = {"ankaros-katman", "windows", "--"};
     arguments.insert(arguments.end(), command.begin(), command.end());
     std::vector<char *> argv;
@@ -170,6 +176,43 @@ int watch(pid_t pid, const Folders &f)
         scan(f);
     }
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+// Wine ekranın ölçeğini X11'den öğrenmez, kendi DPI ayarını okur. Bildirilmezse Retina ekranda
+// (ölçek 2) programlar yarı boyutta çizilir. Ayar ölçek değişince bir kez yazılır, kullanıcının
+// sonradan winecfg'de seçtiği DPI ezilmez.
+void applyScale(const Folders &f)
+{
+    const char *value = getenv("ANKAROS_OLCEK"); // ankaros-session verir
+    const std::string scale = value ? value : "";
+    if (scale != "1" && scale != "2")
+        return;
+    const std::string marker = f.prefix + "/.ankaros-olcek";
+    const std::string applied = readFile(marker);
+    if (scale == (applied.empty() ? "1" : applied))
+        return;
+    int status = 0;
+    const pid_t reg =
+        start({"wine", "reg", "add", "HKCU\\Control Panel\\Desktop", "/v", "LogPixels", "/t",
+               "REG_DWORD", "/d", scale == "2" ? "192" : "96", "/f"},
+              true);
+    if (reg < 0 || waitpid(reg, &status, 0) != reg || !WIFEXITED(status) ||
+        WEXITSTATUS(status) != 0) {
+        fputs("ankaros-windows: ekran ölçeği Wine'a bildirilemedi\n", stderr);
+        return;
+    }
+    writeIfChanged(marker, scale);
+    // Yeni DPI, Wine'ın masaüstü süreci yeniden başlayınca geçerli olur. Başka bir Windows programı
+    // açıksa Wine kapanmaz, sonsuza kadar beklenmez.
+    const pid_t server = start({"wineserver", "-w"}, true);
+    for (int i = 0; server > 0 && waitpid(server, &status, WNOHANG) == 0; ++i) {
+        if (i == 100) {
+            kill(server, SIGTERM);
+            waitpid(server, &status, 0);
+            break;
+        }
+        usleep(100'000);
+    }
 }
 
 int usage()
@@ -253,6 +296,7 @@ int main(int argc, char *argv[])
     setenv("WINEDLLOVERRIDES", "mscoree,mshtml=", 0);
     setenv("WINEDEBUG", "-all", 0);
 
+    applyScale(f);
     const int code = watch(start(command), f);
     // Kurulum programı kapandıktan sonra da süren işler (kısayolları yazan winemenubuilder)
     watch(start({"wineserver", "-w"}), f);
