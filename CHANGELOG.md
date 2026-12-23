@@ -17,6 +17,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - Kurulum diski: `ankaros-kurulum.img` USB bellekten UEFI ile açılıyor, ankaros kurmadan denenebiliyor ya da
   diske kurulabiliyor. NVMe, SATA, USB ve eMMC sürücüleri eklendi. Gerçek bilgisayarda henüz denenmedi
   ([docs/kurulum.md](docs/kurulum.md), [karar 0022](docs/kararlar/0022-kurulum-diski.md)).
+- Ev klasörleri veri diskinde: dosyalar ve ayarlar sistem güncellenince silinmiyor. Masaüstü, Belgeler, İndirilenler
+  gibi klasörler ilk oturumda oluşturuluyor ([karar 0023](docs/kararlar/0023-ev-klasoru.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Düzeltildi

@@ -60,8 +60,10 @@ SystemInfo::SystemInfo(QObject *parent)
                            .match(readFile(QStringLiteral("/proc/meminfo")));
     m_memory = total.hasMatch() ? size(total.captured(1).toDouble() * 1024) : QStringLiteral("-");
 
+    // Kullanıcının dosyaları ve uygulamaları veri diskindedir (karar 0023), o yoksa kök dosya
+    // sisteminde
     struct statvfs root = {};
-    if (statvfs("/", &root) == 0 && root.f_blocks > 0) {
+    if (statvfs("/home", &root) == 0 && root.f_blocks > 0) {
         const double capacity = double(root.f_blocks) * root.f_frsize;
         const double used = double(root.f_blocks - root.f_bfree) * root.f_frsize;
         m_disk = tr("%1, %%2 dolu").arg(size(capacity)).arg(qRound(100 * used / capacity));

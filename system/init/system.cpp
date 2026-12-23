@@ -110,6 +110,11 @@ void finishShutdown(PowerAction action)
     }
 
     sync();
+    // Veri diski (ev klasörleri ve uygulamalar) da temiz kapansın. Disk yoksa klasör bir bağlama
+    // noktası değildir (EINVAL).
+    if (mount(nullptr, "/var/lib/ankaros", nullptr, MS_REMOUNT | MS_RDONLY, nullptr) != 0 &&
+        errno != EINVAL && errno != ENOENT)
+        log::write("veri diski salt okunur yapılamadı: %s", strerror(errno));
     if (mount(nullptr, "/", nullptr, MS_REMOUNT | MS_RDONLY, nullptr) != 0)
         log::write("kök dosya sistemi salt okunur yapılamadı: %s", strerror(errno));
     sync();

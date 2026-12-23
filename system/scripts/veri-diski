@@ -3,11 +3,35 @@
 #   - etiketi ankaros-veri olan dosya sistemi, yoksa
 #   - hiçbir dosya sistemi ya da bölüm tablosu olmayan ikinci virtio diski (/dev/vdb): biçimlendirilir.
 # Başka bir şey içeren bir diske dokunulmaz. Veri diski yoksa bir şey yapmaz, sistem yine açılır.
+# Ev klasörleri de veri diskindedir: sistem güncellenince silinmezler (karar 0023).
 set -u
 MOUNTPOINT=/var/lib/ankaros
 LABEL=ankaros-veri
 
 log() { echo "veri-diski: $*"; }
+
+# Veri diskindeki ev klasörlerini /home'a bağlar. Kök dosya sistemindeki bir ev klasörü veri diskinde
+# yoksa (ilk açılış, imajla gelen yeni kullanıcı) önce kopyalanır. Kopya yarım kalırsa sonraki açılışta
+# baştan alınır: adını ancak bitince alır. Var olan bir ev klasörünün üstüne yazılmaz.
+mount_home() {
+  homes=$MOUNTPOINT/ev
+  mkdir -p "$homes" || return 1
+  for source in /home/*/; do
+    [ -d "$source" ] || continue
+    name=$(basename "$source")
+    { [ "$name" = lost+found ] || [ -e "$homes/$name" ]; } && continue
+    rm -rf "$homes/.$name.yarim"
+    if cp -a "/home/$name" "$homes/.$name.yarim" && sync && mv "$homes/.$name.yarim" "$homes/$name"; then
+      log "ev klasörü veri diskine kopyalandı: $name"
+    else
+      # /home olduğu gibi kalır: boş bir ev klasörüyle açılmaktansa eskisiyle açılsın
+      rm -rf "$homes/.$name.yarim"
+      log "ev klasörü kopyalanamadı: $name"
+      return 1
+    fi
+  done
+  mount -o bind "$homes" /home && log "$homes -> /home"
+}
 
 # Kök bir bölümdeyse (kurulum diski, diske kurulmuş sistem, docs/kurulum.md) veri bölümü aynı disktedir ve
 # bölüm adıyla bulunur. Başka hiçbir diske bakılmaz: kurulum diskinden denenen ankaros, bilgisayarın
@@ -59,8 +83,10 @@ mkdir -p "$MOUNTPOINT"
 # nosuid: katmanlardaki setuid ve yetkili (capability) dosyalar ankaros'ta ayrıcalık kazandırmasın
 if [ "$status" -le 1 ]; then
   mount -t ext4 -o noatime,nosuid,nodev "$device" "$MOUNTPOINT" || { log "bağlanamadı: $device"; exit 1; }
+  log "$device -> $MOUNTPOINT"
+  mount_home || log "/home kök dosya sisteminde kalıyor"
 else
   log "$device üzerinde onarılamayan hatalar var (e2fsck $status), salt okunur bağlanıyor"
   mount -t ext4 -o ro,nosuid,nodev "$device" "$MOUNTPOINT" || exit 1
+  log "$device -> $MOUNTPOINT (salt okunur)"
 fi
-log "$device -> $MOUNTPOINT"
