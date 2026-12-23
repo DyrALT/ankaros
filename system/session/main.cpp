@@ -324,6 +324,9 @@ bool SessionManager::spawn(Mode mode, const std::string &user)
     const int scale = displayScale(screenMode, readConfig().scale);
     if (scale == 2)
         environment.push_back("QT_SCALE_FACTOR=2");
+    // Compositor QT_SCALE_FACTOR'ı uygulamalara geçirmez. Ölçeği Wayland'den öğrenemeyenler (Wine,
+    // ankaros-windows) bunu okur.
+    environment.push_back("ANKAROS_OLCEK=" + std::to_string(scale));
     say("ekran: %s, ölçek %d", screenMode.empty() ? "?" : screenMode.c_str(), scale);
     // Giriş ekranında gösterilen kullanıcının (oturumda kullanıcının kendisinin) tema, duvar kağıdı
     // ve klavye düzeni tercihi (karar 0015)
