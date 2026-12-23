@@ -60,7 +60,7 @@ Baştan sona deneme (dene, kur, kurulu diskten aç):
 
 ## Sınırlar
 
-- Kablosuz ağ yok. Kablolu ağda Intel, Realtek ve USB bağdaştırıcı sürücüleri var, firmware isteyenler çalışmayabilir.
+- Wi-Fi sürücüleri ve firmware'leri var ama gerçek kartta denenmedi ([docs/ag.md](ag.md)). Kablolu ağda Intel, Realtek ve USB bağdaştırıcı sürücüleri var, firmware isteyenler çalışmayabilir.
 - Ekran kartı hızlandırması yok, masaüstü yazılımla çizilir ve yavaştır.
 - Diskin tamamı kullanılır, başka bir sistemin yanına kurulmaz.
 - Kurulu sistemi güncellemenin yolu henüz yok.

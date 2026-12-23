@@ -1,284 +1,222 @@
-// Ayarlar › Ağ: kablolu bağlantının durumu ve IP ayarı (Figma: "Faz 2 · Oturum ve Ağ").
+// Ayarlar › Ağ (Figma: "Faz 2 · Oturum ve Ağ", "Faz 7 · Wi-Fi"). Wi-Fi kartı varsa ağ listesi ve kablolu bağlantı,
+// tıklanınca ayrıntıları açılır. Kart yoksa sayfa doğrudan kablolu bağlantının ayrıntılarıdır.
 // Ayarı ağ servisi (ankaros-network) uygular, bu sayfa network nesnesini çağırır (bkz. Desktop.network).
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import QtQuick.Layouts
 
 import Ankaros.UI
 
-SettingsPage {
+Item {
     id: root
 
     property var network: null
     readonly property bool available: network !== null && network.available
-    // Seçili yöntem. Ağ servisindeki ayardan başlar, Uygula'ya basılana kadar yalnızca bu sayfada değişir.
-    property string mode: available ? network.mode : "dhcp"
-    readonly property bool manual: mode === "static"
-    readonly property bool dirty: available && (mode !== network.mode
-        || (manual && (root.addressField.text !== network.configAddress
-                       || root.gatewayField.text !== network.configGateway
-                       || root.dnsField.text !== network.configDns)))
-    property string message
-    readonly property InputField addressField: addressRow.field
-    readonly property InputField gatewayField: gatewayRow.field
-    readonly property InputField dnsField: dnsRow.field
+    readonly property bool wifiAvailable: available && network.wifiAvailable
+    // Açık olan alt sayfa: "", "wired" ya da bir Wi-Fi ağının kimliği
+    property string view
+    readonly property var viewed: wifiAvailable ? network.wifiNetworks.find(item => item.id === view) ?? null : null
+    readonly property bool viewedCurrent: viewed !== null && network.wifiId === view
+    // "wired" ya da ağın kimliği: Uygula'nın sonucu hangi sayfaya ait
+    property string applying
+    readonly property string wiredStatus: !available ? qsTr("Ağ servisine ulaşılamıyor")
+        : !network.interfaceName ? qsTr("Ağ kartı yok")
+        : !network.carrier ? qsTr("Kablo takılı değil")
+        : !network.connected ? qsTr("Bağlanıyor")
+        : network.mode === "static" ? qsTr("Bağlı · elle ayarlandı") : qsTr("Bağlı · DHCP")
+    readonly property string wiredName: available && network.interfaceName ? qsTr("Kablolu (%1)").arg(network.interfaceName)
+                                                                           : qsTr("Kablolu")
 
-    title: qsTr("Ağ")
-
-    function reset() {
-        root.message = "";
-        root.mode = Qt.binding(() => root.available ? root.network.mode : "dhcp");
-        root.addressField.text = root.network ? root.network.configAddress : "";
-        root.gatewayField.text = root.network ? root.network.configGateway : "";
-        root.dnsField.text = root.network ? root.network.configDns : "";
+    function askPassword(id, name, hidden, message) {
+        passwordDialog.title = hidden ? qsTr("Diğer ağ") : qsTr("“%1” ağına bağlan").arg(name);
+        passwordForm.hidden = hidden;
+        passwordDialog.open = true;
+        passwordForm.start(id, message);
     }
 
-    function apply() {
-        root.message = "";
-        root.network.apply(root.mode, root.addressField.text.trim(), root.gatewayField.text.trim(), root.dnsField.text.trim());
+    onViewChanged: {
+        wiredDetails.reset();
+        wifiDetails.reset();
     }
 
-    component InfoRow: RowLayout {
-        property alias label: rowLabel.text
-        property alias value: rowValue.text
-
-        Layout.fillWidth: true
-        spacing: Theme.spacing.sm
-
-        Label {
-            id: rowLabel
-
-            Layout.preferredWidth: 120
-            color: Theme.color.textSecondary
-            font.pixelSize: Theme.font.small
-        }
-
-        Label {
-            id: rowValue
-
-            Layout.fillWidth: true
-            font.pixelSize: Theme.font.small
-            font.features: { "tnum": 1 }
-            elide: Text.ElideRight
-        }
-    }
-
-    component FieldRow: RowLayout {
-        property alias label: fieldLabel.text
-        property alias field: rowField
-
-        spacing: Theme.spacing.lg
-
-        Label {
-            id: fieldLabel
-
-            Layout.preferredWidth: 120
-            font.weight: Font.Medium
-            opacity: rowField.enabled ? 1 : 0.55
-        }
-
-        InputField {
-            id: rowField
-
-            enabled: root.manual
-        }
-    }
-
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: card.implicitHeight + 28
-        radius: 14
-        color: Theme.color.surfaceHover
+    SettingsPage {
+        anchors.fill: parent
+        title: root.viewed ? root.viewed.name : root.view === "wired" && root.wifiAvailable ? qsTr("Kablolu") : qsTr("Ağ")
+        canGoBack: root.wifiAvailable && (root.viewed !== null || root.view === "wired")
+        onBack: root.view = ""
 
         ColumnLayout {
-            id: card
+            Layout.fillWidth: true
+            visible: root.wifiAvailable && root.viewed === null && root.view !== "wired"
+            spacing: 22
 
-            anchors.fill: parent
-            anchors.margins: 14
-            spacing: 12
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 10
 
-            RowLayout {
-                spacing: 12
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    SectionTitle {
+                        Layout.fillWidth: true
+                        text: qsTr("Wi-Fi")
+                    }
+
+                    ToggleSwitch {
+                        checked: root.wifiAvailable && root.network.wifiEnabled
+                        onToggled: checked => root.network.setWifiEnabled(checked)
+                    }
+                }
+
+                WifiList {
+                    id: wifiList
+
+                    Layout.fillWidth: true
+                    network: root.network
+                    detailed: true
+                    maximumListHeight: Math.max(132, root.height - 330)
+                    onPasswordNeeded: (item, message) => root.askPassword(item.id, item.name, false, message)
+                    onDetailsClicked: item => root.view = item.id
+                    onOtherClicked: root.askPassword("", "", true, "")
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                SectionTitle {
+                    text: qsTr("Kablolu")
+                }
 
                 Rectangle {
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    radius: 10
-                    color: Theme.color.surfaceWindow
+                    Layout.fillWidth: true
+                    implicitHeight: 60
+                    radius: 12
+                    color: wiredMouse.pressed ? Theme.color.surfacePressed : Theme.color.surfaceHover
 
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "network"
-                        size: 20
-                    }
-                }
+                    MouseArea {
+                        id: wiredMouse
 
-                Column {
-                    spacing: 3
-
-                    Label {
-                        text: qsTr("Kablolu (%1)").arg(root.available ? root.network.interfaceName : "eth0")
-                        font.pixelSize: Theme.font.large
-                        font.weight: Font.DemiBold
+                        anchors.fill: parent
+                        onClicked: root.view = "wired"
                     }
 
-                    Row {
-                        spacing: 6
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        spacing: 12
 
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 8
-                            height: 8
-                            radius: 4
-                            color: root.available && root.network.connected ? Theme.color.windowMaximize
-                                                                            : Theme.color.windowButtonInactive
+                        Icon {
+                            name: "network"
+                            size: 18
                         }
 
-                        Label {
-                            text: !root.available ? qsTr("Ağ servisine ulaşılamıyor")
-                                : !root.network.carrier ? qsTr("Kablo takılı değil")
-                                : !root.network.connected ? qsTr("Bağlanıyor")
-                                : root.network.mode === "static" ? qsTr("Bağlı · elle ayarlandı")
-                                : qsTr("Bağlı · DHCP")
+                        Column {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            Label {
+                                text: root.wiredName
+                                font.weight: Font.Medium
+                            }
+
+                            Row {
+                                spacing: 6
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 7
+                                    height: 7
+                                    radius: 3.5
+                                    color: root.available && root.network.connected ? Theme.color.windowMaximize
+                                                                                    : Theme.color.windowButtonInactive
+                                }
+
+                                Label {
+                                    text: root.wiredStatus
+                                    color: Theme.color.textSecondary
+                                    font.pixelSize: Theme.font.caption
+                                }
+                            }
+                        }
+
+                        Icon {
+                            name: "chevronRight"
+                            size: 14
                             color: Theme.color.textSecondary
-                            font.pixelSize: Theme.font.caption
-                            font.weight: Font.Medium
                         }
                     }
                 }
             }
+        }
 
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: Theme.color.border
+        ConnectionDetails {
+            id: wiredDetails
+
+            visible: !root.wifiAvailable || root.view === "wired"
+            available: root.available
+            name: root.wiredName
+            status: root.wiredStatus
+            connected: root.available && root.network.connected
+            address: root.available ? root.network.address : ""
+            gateway: root.available ? root.network.gateway : ""
+            dns: root.available ? root.network.dns : ""
+            mac: root.available ? root.network.mac : ""
+            configMode: root.available ? root.network.mode : "dhcp"
+            configAddress: root.available ? root.network.configAddress : ""
+            configGateway: root.available ? root.network.configGateway : ""
+            configDns: root.available ? root.network.configDns : ""
+            onApplyRequested: (mode, address, gateway, dns) => {
+                root.applying = "wired";
+                root.network.apply(mode, address, gateway, dns);
             }
+        }
 
-            InfoRow {
-                label: qsTr("IP adresi")
-                value: root.available && root.network.address ? root.network.address : "-"
+        ConnectionDetails {
+            id: wifiDetails
+
+            visible: root.viewed !== null
+            wifi: true
+            available: root.viewed !== null
+            name: root.viewed ? root.viewed.name : ""
+            signalStrength: root.viewed ? root.viewed.signal : 0
+            connected: root.viewedCurrent && root.network.wifiConnected
+            status: connected ? [qsTr("Bağlı"), [root.network.wifiBand, root.network.wifiSecurity]
+                    .filter(part => part.length > 0).join(", ")].filter(part => part.length > 0).join(" · ")
+                : root.viewedCurrent ? qsTr("Bağlanıyor") : qsTr("Bağlı değil")
+            address: root.viewedCurrent ? root.network.wifiAddress : ""
+            gateway: root.viewedCurrent ? root.network.wifiGateway : ""
+            dns: root.viewedCurrent ? root.network.wifiDns : ""
+            mac: root.wifiAvailable ? root.network.wifiMac : ""
+            configMode: root.viewed ? root.viewed.mode : "dhcp"
+            configAddress: root.viewed ? root.viewed.address : ""
+            configGateway: root.viewed ? root.viewed.gateway : ""
+            configDns: root.viewed ? root.viewed.dns : ""
+            autoconnect: root.viewed !== null && root.viewed.autoconnect
+            onApplyRequested: (mode, address, gateway, dns) => {
+                root.applying = root.view;
+                root.network.applyWifi(root.view, mode, address, gateway, dns);
             }
-
-            InfoRow {
-                label: qsTr("Ağ geçidi")
-                value: root.available && root.network.gateway ? root.network.gateway : "-"
-            }
-
-            InfoRow {
-                label: qsTr("DNS")
-                value: root.available && root.network.dns ? root.network.dns : "-"
-            }
-
-            InfoRow {
-                label: qsTr("MAC adresi")
-                value: root.available ? root.network.mac : "-"
+            onAutoconnectRequested: checked => root.network.setWifiAutoconnect(root.view, checked)
+            onForgetRequested: {
+                const id = root.view;
+                root.view = "";
+                root.network.forgetWifi(id);
             }
         }
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 10
+    ModalDialog {
+        id: passwordDialog
 
-        SectionTitle {
-            text: qsTr("IP ayarı")
-        }
+        WifiPasswordForm {
+            id: passwordForm
 
-        RowLayout {
             Layout.fillWidth: true
-
-            SettingLabel {
-                Layout.fillWidth: true
-                text: qsTr("Yöntem")
-                info: qsTr("Otomatik: adres, ağ geçidi ve DNS ağdaki DHCP sunucusundan alınır. Elle: bunları siz girersiniz.")
-            }
-
-            SegmentedControl {
-                options: [{ value: "dhcp", label: qsTr("Otomatik (DHCP)") }, { value: "static", label: qsTr("Elle") }]
-                value: root.mode
-                segmentWidth: 64
-                onSelected: value => {
-                    root.message = "";
-                    root.mode = value;
-                    // Elle'ye geçince alanlar o anki adreslerle dolar, kullanıcı yalnızca değiştirir
-                    if (value === "static" && root.addressField.text === "" && root.available) {
-                        root.addressField.text = root.network.address;
-                        root.gatewayField.text = root.network.gateway;
-                        root.dnsField.text = root.network.dns;
-                    }
-                }
-            }
+            network: root.network
+            onFinished: passwordDialog.open = false
         }
-
-        FieldRow {
-            id: addressRow
-
-            label: qsTr("Adres")
-        }
-
-        FieldRow {
-            id: gatewayRow
-
-            label: qsTr("Ağ geçidi")
-        }
-
-        FieldRow {
-            id: dnsRow
-
-            label: qsTr("DNS")
-        }
-
-        RowLayout {
-            visible: root.dirty || root.message.length > 0
-            spacing: Theme.spacing.sm
-
-            Item {
-                Layout.preferredWidth: 120 + Theme.spacing.lg - Theme.spacing.sm
-            }
-
-            PushButton {
-                visible: root.dirty
-                text: qsTr("Uygula")
-                onClicked: root.apply()
-            }
-
-            PushButton {
-                visible: root.dirty
-                primary: false
-                text: qsTr("Vazgeç")
-                onClicked: root.reset()
-            }
-
-            Label {
-                visible: root.message.length > 0
-                text: root.message
-                color: Theme.color.windowClose
-                font.weight: Font.Medium
-            }
-        }
-    }
-
-    // DHCP seçiliyken alanlar o anki değerleri soluk olarak gösterir
-    Binding {
-        target: root.addressField
-        property: "text"
-        value: root.available ? root.network.address : ""
-        when: !root.manual
-    }
-
-    Binding {
-        target: root.gatewayField
-        property: "text"
-        value: root.available ? root.network.gateway : ""
-        when: !root.manual
-    }
-
-    Binding {
-        target: root.dnsField
-        property: "text"
-        value: root.available ? root.network.dns : ""
-        when: !root.manual
     }
 
     Connections {
@@ -286,16 +224,11 @@ SettingsPage {
         ignoreUnknownSignals: true
 
         function onApplied() {
-            root.reset();
+            (root.applying === "wired" ? wiredDetails : wifiDetails).reset();
         }
 
         function onApplyFailed(message: string) {
-            root.message = message;
+            (root.applying === "wired" ? wiredDetails : wifiDetails).failed(message);
         }
-    }
-
-    Component.onCompleted: {
-        if (manual)
-            reset();
     }
 }

@@ -15,6 +15,42 @@ Q_LOGGING_CATEGORY(lcNetwork, "ankaros.network")
 namespace {
 constexpr const char *socketPath = "/run/ankaros/network.sock";
 constexpr int reconnectInterval = 2000;
+// Servis bağlanmayı en çok 30 sn dener
+constexpr int connectTimeout = 40000;
+
+// Boş alan protokolde "-" ile yazılır
+QStringList configFields(const QString &mode, const QString &address, const QString &gateway,
+                         const QString &dns)
+{
+    if (mode != QLatin1String("static"))
+        return {mode};
+    QStringList fields = {mode, address, gateway, dns.simplified()};
+    for (QString &field : fields) {
+        if (field.isEmpty())
+            field = QStringLiteral("-");
+    }
+    return fields;
+}
+
+// "wifi.network" satırı: kimlik, ad, çubuk, güvenlik, kayıtlı, kendiliğinden bağlan, IP ayarı
+QVariantMap parseWifiNetwork(const QStringList &fields)
+{
+    const QString security = fields.value(4);
+    return {
+        {QStringLiteral("id"), fields.value(1)},
+        {QStringLiteral("name"), fields.value(2)},
+        {QStringLiteral("signal"), fields.value(3).toInt()},
+        {QStringLiteral("security"), security},
+        {QStringLiteral("secured"),
+         security != QLatin1String("open") && security != QLatin1String("owe")},
+        {QStringLiteral("saved"), fields.value(5) == QLatin1String("1")},
+        {QStringLiteral("autoconnect"), fields.value(6) == QLatin1String("1")},
+        {QStringLiteral("mode"), fields.value(7, QStringLiteral("dhcp"))},
+        {QStringLiteral("address"), fields.value(8)},
+        {QStringLiteral("gateway"), fields.value(9)},
+        {QStringLiteral("dns"), fields.value(10)},
+    };
+}
 } // namespace
 
 Network::Network(QObject *parent)
@@ -62,6 +98,8 @@ void Network::disconnectFromService()
     if (m_available || !m_values.isEmpty()) {
         m_available = false;
         m_values.clear();
+        m_wifiNetworks.clear();
+        emit wifiNetworksChanged();
         emit changed();
     }
 }
@@ -90,23 +128,40 @@ void Network::readUpdates()
     m_buffer.remove(0, end + 3);
     const qsizetype start = block.lastIndexOf("ok\n");
     QHash<QString, QString> values;
+    QVariantList wifiNetworks;
     for (const QString &line : QString::fromUtf8(start < 0 ? block : block.mid(start + 3))
                                    .split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
         const qsizetype tab = line.indexOf(QLatin1Char('\t'));
-        if (tab > 0)
+        if (line.startsWith(QLatin1String("wifi.network\t")))
+            wifiNetworks.append(parseWifiNetwork(line.split(QLatin1Char('\t'))));
+        else if (tab > 0)
             values.insert(line.left(tab), line.mid(tab + 1));
     }
     m_values = values;
     m_available = true;
+    // Liste ancak değişince bildirilir: her bildirimde görünen satırlar yeniden oluşur
+    if (wifiNetworks != m_wifiNetworks) {
+        m_wifiNetworks = wifiNetworks;
+        emit wifiNetworksChanged();
+    }
     emit changed();
 }
 
 void Network::apply(const QString &mode, const QString &address, const QString &gateway,
                     const QString &dns)
 {
-    QStringList command = {QStringLiteral("set"), mode};
-    if (mode == QLatin1String("static"))
-        command << address << gateway << dns.simplified();
+    sendApply(QStringList{QStringLiteral("set")} + configFields(mode, address, gateway, dns));
+}
+
+void Network::applyWifi(const QString &id, const QString &mode, const QString &address,
+                        const QString &gateway, const QString &dns)
+{
+    sendApply(QStringList{QStringLiteral("wifi"), QStringLiteral("set"), id} +
+              configFields(mode, address, gateway, dns));
+}
+
+void Network::sendApply(const QStringList &command)
+{
     SocketRequest::send(this, socketPath, command,
                         [this](const QStringList &, const QString &error) {
                             if (error.isEmpty())
@@ -114,4 +169,46 @@ void Network::apply(const QString &mode, const QString &address, const QString &
                             else
                                 emit applyFailed(error);
                         });
+}
+
+void Network::setWifiEnabled(bool enabled)
+{
+    SocketRequest::send(
+        this, socketPath,
+        {QStringLiteral("wifi"), enabled ? QStringLiteral("on") : QStringLiteral("off")});
+}
+
+void Network::scanWifi()
+{
+    SocketRequest::send(this, socketPath, {QStringLiteral("wifi"), QStringLiteral("scan")});
+}
+
+void Network::connectWifi(const QString &id, const QString &password)
+{
+    QStringList command = {QStringLiteral("wifi"), QStringLiteral("connect"), id};
+    if (!password.isEmpty())
+        command << password;
+    SocketRequest::send(
+        this, socketPath, command,
+        [this, id](const QStringList &, const QString &error) {
+            emit wifiConnectFinished(id, error);
+        },
+        connectTimeout);
+}
+
+void Network::forgetWifi(const QString &id)
+{
+    SocketRequest::send(this, socketPath, {QStringLiteral("wifi"), QStringLiteral("forget"), id});
+}
+
+void Network::setWifiAutoconnect(const QString &id, bool autoconnect)
+{
+    SocketRequest::send(this, socketPath,
+                        {QStringLiteral("wifi"), QStringLiteral("autoconnect"), id,
+                         autoconnect ? QStringLiteral("yes") : QStringLiteral("no")});
+}
+
+QString Network::wifiIdOf(const QString &name) const
+{
+    return QString::fromLatin1(name.toUtf8().toHex());
 }

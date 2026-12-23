@@ -1,5 +1,6 @@
 // Alt çubuktaki durum simgelerine tıklanınca açılan hızlı ayarlar (Figma: Hızlı ayarlar): ağ ve koyu tema
-// kutucukları, ses kaydırıcısı (ses aygıtı varsa), kullanıcı, kilitleme, Ayarlar ve güç düğmeleri.
+// kutucukları (Wi-Fi kartı varsa ağ kutucuğu panelin içinde ağ listesini açar), ses kaydırıcısı (ses
+// aygıtı varsa), kullanıcı, kilitleme, Ayarlar ve güç düğmeleri.
 // Yalnızca gerçekten çalışan ayarlar konur, bildirimler henüz yok.
 pragma ComponentBehavior: Bound
 
@@ -18,6 +19,9 @@ GlassPanel {
     // Desktop.audio (null ya da available false ise kaydırıcı görünmez)
     property var audio: null
 
+    // Panelde ne görünüyor: "" (kutucuklar), "wifi" (ağ listesi) ya da "password" (şifre)
+    property string view
+
     signal networkClicked
     signal settingsClicked
     signal lockRequested
@@ -26,7 +30,7 @@ GlassPanel {
     signal poweroffRequested
 
     implicitWidth: 380
-    implicitHeight: column.implicitHeight + 2 * Theme.spacing.lg
+    implicitHeight: (root.view === "" ? column : wifiView).implicitHeight + 2 * Theme.spacing.lg
     radius: Theme.radius.lg
     visible: opacity > 0
     opacity: open ? 1 : 0
@@ -42,7 +46,10 @@ GlassPanel {
         NumberAnimation { duration: Theme.motion.normal; easing.type: Theme.motion.easing }
     }
 
-    onOpenChanged: powerMenu.opacity = 0
+    onOpenChanged: {
+        powerMenu.opacity = 0;
+        root.view = "";
+    }
 
     // Paneldeki tıklamalar arkadaki "dışarı tıklayınca kapat" alanına ulaşmasın
     MouseArea {
@@ -66,8 +73,7 @@ GlassPanel {
         Layout.preferredHeight: 56
         radius: Theme.radius.md
         color: on ? (tileMouse.pressed ? Qt.darker(Theme.color.accent, 1.1) : Theme.color.accent)
-                  : tileMouse.pressed ? Theme.color.surfacePressed
-                  : tileMouse.containsMouse ? Theme.color.surfaceHover : Qt.alpha(Theme.color.surfaceHover, 0.6)
+                  : tileMouse.pressed || tileMouse.containsMouse ? Theme.color.surfacePressed : Theme.color.surfaceHover
 
         Behavior on color {
             ColorAnimation { duration: Theme.motion.fast }
@@ -141,6 +147,7 @@ GlassPanel {
     ColumnLayout {
         id: column
 
+        visible: root.view === ""
         x: Theme.spacing.lg
         y: Theme.spacing.lg
         width: root.width - 2 * Theme.spacing.lg
@@ -151,16 +158,26 @@ GlassPanel {
             spacing: 10
 
             Tile {
-                readonly property bool connected: root.network !== null && root.network.connected
+                readonly property bool wired: root.network !== null && root.network.connected
+                readonly property bool wifi: root.network !== null && root.network.wifiAvailable && !wired
+                readonly property bool connected: wired || (wifi && root.network.wifiConnected)
 
-                icon: "network"
-                title: qsTr("Ağ")
-                subtitle: !root.network || !root.network.available ? qsTr("Ulaşılamıyor")
+                icon: wifi ? "wifi" : "network"
+                title: wifi ? qsTr("Wi-Fi") : qsTr("Ağ")
+                subtitle: wifi ? (root.network.wifiConnected ? root.network.wifiName
+                        : root.network.wifiState === "connecting" ? qsTr("Bağlanıyor")
+                        : root.network.wifiEnabled ? qsTr("Bağlı değil") : qsTr("Kapalı"))
+                    : !root.network || !root.network.available ? qsTr("Ulaşılamıyor")
                     : !root.network.carrier ? qsTr("Kablo takılı değil")
                     : connected ? qsTr("Kablolu · bağlı") : qsTr("Bağlanıyor")
                 on: connected
                 more: true
-                onClicked: root.networkClicked()
+                onClicked: {
+                    if (root.network && root.network.wifiAvailable)
+                        root.view = "wifi";
+                    else
+                        root.networkClicked();
+                }
             }
 
             Tile {
@@ -296,6 +313,109 @@ GlassPanel {
                     name: "power"
                     size: 16
                 }
+            }
+        }
+    }
+
+    // Wi-Fi ağları ve şifre (Figma: "Hızlı ayarlar › Wi-Fi listesi")
+    ColumnLayout {
+        id: wifiView
+
+        visible: root.view !== ""
+        x: Theme.spacing.lg
+        y: Theme.spacing.lg
+        width: root.width - 2 * Theme.spacing.lg
+        spacing: 12
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            HoverButton {
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                Layout.leftMargin: -4
+                onClicked: root.view = root.view === "password" ? "wifi" : ""
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: "chevronLeft"
+                    size: 18
+                }
+            }
+
+            Label {
+                id: wifiTitle
+
+                property string networkName
+
+                Layout.fillWidth: true
+                text: root.view === "password" ? networkName : qsTr("Wi-Fi")
+                textFormat: Text.PlainText
+                font.pixelSize: Theme.font.large
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            ToggleSwitch {
+                visible: root.view === "wifi"
+                checked: root.network !== null && root.network.wifiEnabled
+                onToggled: checked => root.network.setWifiEnabled(checked)
+            }
+        }
+
+        WifiList {
+            Layout.fillWidth: true
+            visible: root.open && root.view === "wifi"
+            network: root.network
+            onPasswordNeeded: (item, message) => {
+                if (!root.open)
+                    return;
+                wifiTitle.networkName = item.name;
+                root.view = "password";
+                wifiPassword.start(item.id, message);
+            }
+        }
+
+        WifiPasswordForm {
+            id: wifiPassword
+
+            Layout.fillWidth: true
+            visible: root.view === "password"
+            network: root.network
+            onFinished: root.view = "wifi"
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 36
+            visible: root.view === "wifi"
+            radius: Theme.radius.sm
+            color: settingsMouse.pressed ? Theme.color.surfacePressed
+                                         : settingsMouse.containsMouse ? Theme.color.surfaceHover : "transparent"
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                x: 14
+                text: qsTr("Ağ ayarları")
+                font.weight: Font.Medium
+            }
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                name: "chevronRight"
+                size: 14
+                color: Theme.color.textSecondary
+            }
+
+            MouseArea {
+                id: settingsMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: root.networkClicked()
             }
         }
     }

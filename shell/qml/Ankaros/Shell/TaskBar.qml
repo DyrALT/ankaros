@@ -148,15 +148,35 @@ GlassPanel {
                 anchors.centerIn: parent
                 spacing: 14
 
-                // Kablolu ağ: bağlı değilse soluk. Üzerine gelince durumu gösterir.
-                Icon {
+                // Ağ: kablo bağlı değilse ve Wi-Fi kartı varsa Wi-Fi'nin durumu. Bağlantı yoksa soluk.
+                Item {
                     id: networkIcon
 
-                    readonly property bool connected: root.network !== null && root.network.connected
+                    readonly property bool wired: root.network !== null && root.network.connected
+                    readonly property bool wifi: root.network !== null && root.network.wifiAvailable && !wired
+                    readonly property string status: !root.network || !root.network.available ? qsTr("Ağ servisine ulaşılamıyor")
+                        : wired ? qsTr("Kablolu · %1").arg(root.network.address.split("/")[0])
+                        : wifi ? (root.network.wifiConnected ? qsTr("%1 · %2").arg(root.network.wifiName)
+                                                                   .arg(root.network.wifiAddress.split("/")[0])
+                            : root.network.wifiState === "connecting" ? qsTr("Bağlanıyor")
+                            : root.network.wifiEnabled ? qsTr("Wi-Fi bağlı değil") : qsTr("Wi-Fi kapalı"))
+                        : root.network.carrier ? qsTr("Bağlanıyor") : qsTr("Kablo takılı değil")
 
-                    name: "network"
-                    size: Theme.size.statusIcon
-                    opacity: connected ? 1 : 0.4
+                    width: Theme.size.statusIcon
+                    height: Theme.size.statusIcon
+
+                    Icon {
+                        visible: !networkIcon.wifi
+                        name: "network"
+                        size: Theme.size.statusIcon
+                        opacity: networkIcon.wired ? 1 : 0.4
+                    }
+
+                    WifiIcon {
+                        visible: networkIcon.wifi
+                        bars: networkIcon.wifi && root.network.wifiConnected ? root.network.wifiSignal : 0
+                        size: Theme.size.statusIcon
+                    }
 
                     HoverHandler {
                         id: networkHover
@@ -171,10 +191,7 @@ GlassPanel {
                         x: position.x
                         y: position.y
                         shown: networkHover.hovered && !root.locked
-                        text: !root.network || !root.network.available ? qsTr("Ağ servisine ulaşılamıyor")
-                            : !root.network.carrier ? qsTr("Kablo takılı değil")
-                            : root.network.connected ? qsTr("Kablolu · %1").arg(root.network.address.split("/")[0])
-                            : qsTr("Bağlanıyor")
+                        text: networkIcon.status
                     }
                 }
 

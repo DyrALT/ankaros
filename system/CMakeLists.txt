@@ -41,7 +41,7 @@ endif()
 add_library(ankaros-katman-core STATIC katman/layer.cpp)
 target_include_directories(ankaros-katman-core PUBLIC katman)
 
-add_library(ankaros-network-core STATIC network/netconfig.cpp)
+add_library(ankaros-network-core STATIC network/netconfig.cpp network/wifisettings.cpp)
 target_include_directories(ankaros-network-core PUBLIC network)
 target_link_libraries(ankaros-network-core PUBLIC ankaros-common)
 
@@ -75,7 +75,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(ankaros-session session/main.cpp)
     target_link_libraries(ankaros-session PRIVATE ankaros-session-core)
 
-    add_executable(ankaros-network network/main.cpp)
+    add_executable(ankaros-network network/main.cpp network/link.cpp network/wifi.cpp network/wpacontrol.cpp)
     target_link_libraries(ankaros-network PRIVATE ankaros-network-core)
 
     add_executable(ankaros-katman katman/main.cpp)

@@ -9,23 +9,54 @@ Item {
     id: root
 
     property string title
+    // Alt sayfada başlığın yanında geri oku görünür
+    property bool canGoBack: false
     default property alias content: column.data
 
-    ColumnLayout {
-        id: column
+    signal back
 
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.leftMargin: 32
-        anchors.rightMargin: 32
-        anchors.topMargin: Theme.spacing.xl
-        spacing: 22
+    // Pencereye sığmayan sayfa kaydırılır
+    Flickable {
+        anchors.fill: parent
+        contentHeight: column.y + column.implicitHeight + Theme.spacing.xl
+        interactive: contentHeight > height
+        clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
 
-        Label {
-            text: root.title
-            font.pixelSize: Theme.font.title
-            font.weight: Font.Bold
+        ColumnLayout {
+            id: column
+
+            x: 32
+            y: Theme.spacing.xl
+            width: parent.width - 64
+            spacing: 22
+
+            RowLayout {
+                spacing: 8
+
+                HoverButton {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    Layout.leftMargin: -6
+                    visible: root.canGoBack
+                    onClicked: root.back()
+
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "chevronLeft"
+                        size: 18
+                    }
+                }
+
+                Label {
+                    Layout.maximumWidth: column.width - 40
+                    text: root.title
+                    textFormat: Text.PlainText
+                    font.pixelSize: Theme.font.title
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+            }
         }
     }
 }

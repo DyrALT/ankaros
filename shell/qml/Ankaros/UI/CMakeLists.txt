@@ -33,6 +33,9 @@ qt_add_qml_module(ankaros_ui
         SettingLabel.qml
         ToggleSwitch.qml
         WindowTitleBar.qml
+        WifiIcon.qml
+        WifiList.qml
+        WifiPasswordForm.qml
         Wallpaper.qml
         WallpaperPalettes.qml
     SOURCES

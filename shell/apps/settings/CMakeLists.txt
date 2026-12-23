@@ -10,6 +10,7 @@ qt_add_qml_module(ankaros-settings
         SettingsPage.qml
         AppearanceSettings.qml
         NetworkSettings.qml
+        ConnectionDetails.qml
         UserSettings.qml
         WallpaperSettings.qml
         TaskbarSettings.qml
