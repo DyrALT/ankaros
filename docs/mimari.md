@@ -102,7 +102,7 @@ Kullanıcı hesabı ve giriş ekranı Faz 2'de.
 | `external/provides/` | Buildroot'un init seçeneklerine eklenen `ankaros-init` |
 | `shell/` | QML modülleri (Ankaros.UI, Ankaros.System, Ankaros.Shell) ve Mac önizleme uygulaması (karar 0013) |
 | `compositor/` | Wayland compositor: `Main.qml` (sunucu ve pencere yönetimi), `WaylandWindow.qml`, `AppLauncher` |
-| `system/` | Sistem servisleri (C++, Qt'siz): `ankaros-init`, `ankaros-session`, `ankaros-network`, `ankarosctl`, servis dosyaları, birim testleri |
+| `system/` | Sistem servisleri (C++, Qt'siz): `ankaros-init`, `ankaros-session`, `ankaros-network`, `ankaros-disks`, `ankarosctl`, servis dosyaları, birim testleri |
 | `scripts/` | Derleme, çalıştırma ve ilerleme betikleri |
 | `docs/` | Belgeler |
 

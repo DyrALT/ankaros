@@ -15,7 +15,7 @@ qt_add_qml_module(ankaros-files
 
 target_link_libraries(ankaros-files PRIVATE Qt6::Quick)
 if(NOT ANKAROS_SHELL_SHARED)
-    target_link_libraries(ankaros-files PRIVATE ankaros_uiplugin ankaros_filelibplugin)
+    target_link_libraries(ankaros-files PRIVATE ankaros_uiplugin ankaros_systemplugin ankaros_filelibplugin)
     target_compile_definitions(ankaros-files PRIVATE ANKAROS_SHELL_STATIC)
 endif()
 

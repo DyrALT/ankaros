@@ -15,6 +15,8 @@ Item {
     focus: open
     onOpenChanged: if (open) forceActiveFocus()
     Keys.onEscapePressed: root.open = false
+    // Alanların işlemediği tuşlar arkadaki sayfaya geçmesin. Enter, alan onu kullandıktan sonra da buraya gelir.
+    Keys.onPressed: event => event.accepted = true
 
     Rectangle {
         anchors.fill: parent

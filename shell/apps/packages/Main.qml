@@ -14,6 +14,8 @@ Window {
     // Önizleme için: Keşfet'te aranacak metin ve sayfası açılacak uygulama
     property string search
     property string app
+    // Onayı açılacak uygulama (Dosyalar'da açacak uygulaması olmayan dosyalar için)
+    property string install
     // Açılınca kurulacak dosya (Dosyalar uygulamasından)
     property string file
     // Boş değilse açılıştan kısa süre sonra pencerenin görüntüsü bu dosyaya kaydedilir ve uygulama kapanır
@@ -42,6 +44,8 @@ Window {
         Component.onCompleted: {
             panel.openDialog(window.dialog);
             panel.openStore(window.app, window.search);
+            if (window.install.length > 0)
+                panel.installApp(window.install);
             if (window.file.length > 0)
                 panel.openFile(window.file);
         }

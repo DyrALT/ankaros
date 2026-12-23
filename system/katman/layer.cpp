@@ -31,6 +31,8 @@ std::vector<SharedPath> sharedPaths(const std::string &home, const std::string &
         {"/usr/share/fonts/ankaros", "/run/ankaros/yazi-tipleri"},
         // Kullanıcıların Windows programları (docs/windows.md)
         {"/var/lib/ankaros/windows", "/run/ankaros/windows"},
+        // USB bellekler (docs/dosyalar.md)
+        {"/run/media", "/run/media"},
     };
     if (!home.empty() && home.starts_with("/home/"))
         paths.push_back({home, home});

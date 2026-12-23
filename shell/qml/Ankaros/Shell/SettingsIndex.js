@@ -27,6 +27,8 @@ const entries = [
       keywords: "otomatik giriş oturum açılış kullanıcı" },
     { title: "Klavye düzeni", page: "keyboard", pageTitle: "Klavye ve dil",
       keywords: "klavye düzen türkçe q f ingilizce us dil yazı tuş" },
+    { title: "Varsayılan uygulamalar", page: "defaults", pageTitle: "Varsayılan uygulamalar",
+      keywords: "varsayılan uygulama aç dosya tür tarayıcı web pdf belge resim video müzik birlikte" },
     { title: "Sistem bilgisi", page: "about", pageTitle: "Hakkında",
       keywords: "hakkında sürüm çekirdek işlemci bellek disk ekran kartı açılış süresi" }
 ];

@@ -13,6 +13,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # 6.9: RectangularShadow (QtQuick.Effects)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Quick)
+# Dosyalar'da arşivler (Mac'te: brew install libarchive, bağlantısı olmadığı için yeri burada)
+list(APPEND CMAKE_PREFIX_PATH /opt/homebrew/opt/libarchive)
+find_package(LibArchive REQUIRED)
 include(GNUInstallDirs)
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -86,6 +89,11 @@ if(ANKAROS_SHELL_TESTS)
         target_link_libraries(${name}_test PRIVATE Qt6::Core)
         add_test(NAME ${name}_test COMMAND ${name}_test)
     endforeach()
+    add_executable(archives_test qml/Ankaros/Files/archives_test.cpp qml/Ankaros/Files/archives.cpp
+        qml/Ankaros/Files/fileoperations.cpp)
+    target_include_directories(archives_test PRIVATE qml/Ankaros/Files)
+    target_link_libraries(archives_test PRIVATE Qt6::Core LibArchive::LibArchive)
+    add_test(NAME archives_test COMMAND archives_test)
     # Vurgu renginin hesabı (karar 0020)
     add_executable(accentcolor_test qml/Ankaros/UI/accentcolor_test.cpp
         qml/Ankaros/UI/accentcolor.cpp)

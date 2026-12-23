@@ -99,5 +99,5 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
   - Sürücü çalışmazsa bugünkü yazılımla çizime dönülmeli.
   - Sanal makinede yalnızca bir şeyi bozmadığı görülür, hızlandırma gerçek bilgisayarda denenmeli. NVIDIA kapsam dışı.
 - [x] Uygulama mağazası ve ilk açılış ekranı ([paket-merkezi.md](paket-merkezi.md), [karar 0026](kararlar/0026-magaza.md))
-- [ ] Dosyaları uygun uygulamayla açma, USB bellekler, arşivler
+- [x] Dosyaları uygun uygulamayla açma, USB bellekler, arşivler
 - [ ] Kurulu sistemi güncelleme

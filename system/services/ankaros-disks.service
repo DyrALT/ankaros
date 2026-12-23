@@ -1,0 +1,4 @@
+# USB bellekler ve SD kartlar: listeler, bağlar ve güvenle çıkarır (docs/dosyalar.md)
+description = Çıkarılabilir diskler
+exec = /usr/sbin/ankaros-disks
+after = udev veri

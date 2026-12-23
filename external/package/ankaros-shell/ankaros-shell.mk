@@ -21,6 +21,7 @@ ANKAROS_SHELL_DEPENDENCIES = \
 	host-qt6declarative \
 	host-qt6shadertools \
 	qt6base \
+	libarchive \
 	libvterm \
 	qt6declarative \
 	qt6shadertools
@@ -33,6 +34,15 @@ ANKAROS_SHELL_CONF_OPTS = \
 	-DANKAROS_SHELL_SHARED=ON \
 	-DANKAROS_SHELL_PREVIEW=ON \
 	-DANKAROS_SHELL_TESTS=OFF
+
+# qmlcachegen, C++ yöntemlerini sıra numarasıyla çağıran kod üretir ve modüllerin tür bilgisini önce staging'de
+# arar. Orada önceki derlemeden kalan bilgi varsa uygulama yanlış yöntemi çağırıp çöker. Ninja da üretilen kodu öteki
+# modüllerin değişikliğine bağlamaz. Bu yüzden ikisi de her derlemede yenilenir.
+define ANKAROS_SHELL_DROP_STALE_QML
+	rm -rf $(STAGING_DIR)/usr/lib/qt6/qml/Ankaros
+	find $(@D) -path '*/qmlcache/*_qml.cpp' -delete
+endef
+ANKAROS_SHELL_PRE_BUILD_HOOKS += ANKAROS_SHELL_DROP_STALE_QML
 
 # Başlat panelindeki ve alt çubuktaki uygulamaların listesi (docs/uygulama-listesi.md) ve paket
 # servisinin okuduğu mağaza listesi (docs/paket-merkezi.md)

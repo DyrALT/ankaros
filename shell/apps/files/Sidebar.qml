@@ -10,8 +10,13 @@ Rectangle {
     id: root
 
     property string path
+    // USB bellekler: Disks.volumes
+    property var volumes: []
 
     signal opened(path: string)
+    signal diskOpened(volume: var)
+    signal diskEjected(volume: var)
+    signal diskMenuRequested(volume: var, position: point)
 
     color: Theme.color.surfaceSidebar
 
@@ -21,7 +26,11 @@ Rectangle {
         required property string label
         required property string icon
         required property string path
-        readonly property bool current: root.path === path
+        // Bellekse Disks'teki bilgisi
+        property var volume: null
+        readonly property bool ejectable: volume?.state === "mounted"
+        readonly property bool current: path.length > 0
+                                        && (root.path === path || (volume !== null && root.path.startsWith(path + "/")))
 
         width: parent?.width ?? 0
         height: 34
@@ -42,7 +51,10 @@ Rectangle {
             }
 
             Label {
+                width: place.width - 46 - (place.volume ? 28 : 0)
                 text: place.label
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
                 color: place.current ? Theme.color.accent : Theme.color.textPrimary
                 font.weight: place.current ? Font.DemiBold : Font.Normal
             }
@@ -53,13 +65,39 @@ Rectangle {
 
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: root.opened(place.path)
+            acceptedButtons: place.volume ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+            onClicked: event => {
+                if (event.button === Qt.RightButton)
+                    root.diskMenuRequested(place.volume, mapToItem(root, event.x, event.y));
+                else if (place.volume)
+                    root.diskOpened(place.volume);
+                else
+                    root.opened(place.path);
+            }
+        }
+
+        HoverButton {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            width: 26
+            height: 26
+            radius: 13
+            visible: place.ejectable
+            onClicked: root.diskEjected(place.volume)
+
+            Icon {
+                anchors.centerIn: parent
+                name: "eject"
+                size: 14
+            }
         }
 
         DropArea {
             id: drop
 
             anchors.fill: parent
+            enabled: place.path.length > 0
             keys: ["text/uri-list"]
             onDropped: event => {
                 event.accept(Qt.MoveAction);
@@ -113,6 +151,19 @@ Rectangle {
                 label: qsTr("Bilgisayar")
                 icon: "disk"
                 path: "/"
+            }
+
+            Repeater {
+                model: root.volumes.filter(volume => volume.state !== "ejected" || volume.path.length === 0)
+
+                Place {
+                    required property var modelData
+
+                    label: modelData.name
+                    icon: "usb"
+                    path: modelData.path
+                    volume: modelData
+                }
             }
 
             Item {

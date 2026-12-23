@@ -1,5 +1,6 @@
 # Ankaros.System: sistem servislerinin istemcileri (karar 0013). Session (ankaros-session), Network
-# (ankaros-network), AppCatalog (uygulama listesi), SystemInfo (Ayarlar › Hakkında), Battery (alt çubuktaki pil), Audio (ses düzeyi, docs/ses.md), Packages (Paket Merkezi, docs/paket-merkezi.md). Compositor, kabuk ve uygulamalar bunları kullanır.
+# (ankaros-network), AppCatalog (uygulama listesi), SystemInfo (Ayarlar › Hakkında), Battery (alt çubuktaki pil), Audio (ses düzeyi, docs/ses.md), Packages (Paket Merkezi, docs/paket-merkezi.md),
+# Disks (USB bellekler, docs/dosyalar.md). Compositor, kabuk ve uygulamalar bunları kullanır.
 # Linux'ta C++ sınıfları servislerin Unix soketlerine bağlanır. Mac önizlemesinde aynı adlı sahte QML
 # nesneleri (Session.qml, Network.qml) kullanılır, böylece arayüz servisler olmadan da denenebilir.
 if(ANKAROS_SHELL_SHARED)
@@ -15,6 +16,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         SOURCES
             appcatalog.h
             appcatalog.cpp
+            disks.h
+            disks.cpp
             network.h
             network.cpp
             session.h
@@ -41,7 +44,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             storedata.cpp
     )
 else()
-    set_source_files_properties(Session.qml Network.qml SystemInfo.qml Battery.qml Audio.qml Packages.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    set_source_files_properties(Session.qml Network.qml SystemInfo.qml Battery.qml Audio.qml Packages.qml Disks.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
     qt_add_qml_module(ankaros_system
         URI Ankaros.System
         VERSION 1.0
@@ -52,6 +55,7 @@ else()
             Battery.qml
             Audio.qml
             Packages.qml
+            Disks.qml
         SOURCES
             appcatalog.h
             appcatalog.cpp

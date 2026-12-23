@@ -4,6 +4,7 @@
 //   ankaros-packages                 Keşfet sayfasıyla açılır
 //   ankaros-packages --page apps     Uygulamalar (ya da layers: Katmanlar) sayfasıyla
 //   ankaros-packages --app firefox   Keşfet'te uygulamanın sayfasıyla, --search metin aramayla
+//   ankaros-packages --install vlc   uygulamanın sayfasını ve kurma onayını açar
 //   ankaros-packages --open dosya    dosyayı kurar ya da (Windows programıysa) açar
 //   ankaros-packages --screenshot d  açılıştan kısa süre sonra pencerenin görüntüsünü kaydedip
 //   çıkar (CI). --dialog pick|install|remove|store ile bir iletişim penceresi de açılır
@@ -40,6 +41,7 @@ int main(int argc, char *argv[])
         {QStringLiteral("file"), option("--open")},
         {QStringLiteral("dialog"), option("--dialog")},
         {QStringLiteral("app"), option("--app")},
+        {QStringLiteral("install"), option("--install")},
         {QStringLiteral("search"), option("--search")},
         {QStringLiteral("screenshot"), option("--screenshot")},
     });

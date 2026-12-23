@@ -75,6 +75,14 @@ Rectangle {
             discover.find(search);
     }
 
+    function installApp(app: string) {
+        const entry = StoreCatalog.entry(app);
+        if (entry.id === undefined)
+            return;
+        discover.show(entry);
+        passwordDialog.installFromStore(entry);
+    }
+
     color: Theme.color.surfaceWindow
 
     RowLayout {

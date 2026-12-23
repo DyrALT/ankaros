@@ -142,6 +142,8 @@ katmanlara sonradan eklenen ayarlar da böyle gelir:
   - kullanıcının hesabı: katmanın `/etc/passwd` ve `/etc/group`'una eklenmiş görünür (LibreOffice ev klasörünü oradan
     bulur), katmanın dosyaları değişmez
   - ankaros'un yazı tipleri (`/run/ankaros/yazi-tipleri`)
+  - USB bellekler (`/run/media`). Uygulama açıkken takılan ya da çıkarılan bellek de yansır, katmandaki bağlamalar
+    ankaros'a sızmaz (`MS_SLAVE`)
   - kullanıcının ev klasörü ve `XDG_RUNTIME_DIR` (Wayland soketi)
   - `/tmp`'deki X soketi de böylece katmana geçer, X11 uygulamaları `DISPLAY=:0` ile bağlanır
     ([xwayland.md](xwayland.md))

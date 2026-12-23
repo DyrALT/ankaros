@@ -31,6 +31,11 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
   tek tıkla kuruluyor, Debian deposunun tamamında aranabiliyor. Terminalden `ank kur firefox`
   ([docs/paket-merkezi.md](docs/paket-merkezi.md), [karar 0026](docs/kararlar/0026-magaza.md)).
 - İlk açılışta kullanılacak uygulamalar soruluyor ve tek şifreyle hepsi kuruluyor.
+- Dosyalar uygun uygulamayla açılıyor: "Birlikte aç", Ayarlar › Varsayılan uygulamalar, açacak uygulama yoksa mağazadan
+  öneri ([docs/dosyalar.md](docs/dosyalar.md)).
+- USB bellekler ve SD kartlar (FAT, exFAT, NTFS, ext4) takılınca açılıyor, Dosyalar'ın kenar çubuğundan güvenle
+  çıkarılıyor ([karar 0027](docs/kararlar/0027-usb-bellekler.md)).
+- Arşivler (zip, 7z, rar, tar) çift tıklayınca çıkarılıyor, dosyalar sağ tıkla zip yapılıyor.
 - Uygulamalar tam ekran olabiliyor (video, sunum), kendi başlık çubuğunu çizenlerin büyütme ve küçültme düğmeleri çalışıyor.
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 

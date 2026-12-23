@@ -79,7 +79,7 @@ build/shell/apps/packages/ankaros-packages.app/Contents/MacOS/ankaros-packages -
 ```
 
 `--dialog pick|install|remove|store` bir iletişim penceresiyle açar, `--screenshot dosya.png` görüntüsünü kaydeder.
-`--app firefox` uygulamanın sayfasını, `--search metin` aramayı açar. İlk açılış ekranı: `ankaros-shell-preview --first-run`.
+`--app firefox` uygulamanın sayfasını, `--search metin` aramayı, `--install firefox` kurma onayını açar. İlk açılış ekranı: `ankaros-shell-preview --first-run`.
 
 ## Bilinen eksikler
 

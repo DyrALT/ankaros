@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <grp.h>
+#include <pwd.h>
 #include <sys/epoll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -21,6 +23,21 @@ std::vector<std::string> splitFields(const std::string &line)
         start = end + 1;
     }
     return fields;
+}
+
+bool userInGroup(uid_t uid, const char *name)
+{
+    if (uid == 0)
+        return true;
+    const passwd *user = getpwuid(uid);
+    const group *wanted = getgrnam(name);
+    if (!user || !wanted)
+        return false;
+    gid_t groups[64];
+    int count = 64;
+    if (getgrouplist(user->pw_name, user->pw_gid, groups, &count) < 0)
+        return false;
+    return std::find(groups, groups + count, wanted->gr_gid) != groups + count;
 }
 
 namespace {

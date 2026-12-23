@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 
 import Ankaros.Files
+import Ankaros.System
 import Ankaros.UI
 
 FocusScope {
@@ -50,7 +51,7 @@ FocusScope {
 
     function goUp() {
         const from = folder.path;
-        if (from === "/" || folder.trash)
+        if (from === "/" || folder.trash || FileManager.isDiskRoot(from))
             return;
         navigate(FileManager.parentFolder(from));
         folder.selectPaths([from]);
@@ -108,8 +109,23 @@ FocusScope {
 
     function trigger(action: string) {
         const paths = folder.selectedPaths();
-        if (action === "open") {
+        if (menu.disk && action === "openDisk") {
+            openDisk(menu.volume);
+        } else if (menu.disk && action === "ejectDisk") {
+            Disks.eject(menu.volume.id);
+        } else if (menu.disk && action === "details") {
+            detailsDialog.show(menu.volume.path);
+        } else if (action === "open") {
             openSelected();
+        } else if (action === "openWith") {
+            if (paths.length === 1)
+                openDialogs.openWith(paths[0]);
+        } else if (action === "extract") {
+            if (paths.length === 1)
+                FileManager.extract(paths[0]);
+        } else if (action === "compress") {
+            if (paths.length > 0)
+                FileManager.compress(paths);
         } else if (action === "cut" || action === "copy") {
             if (!folder.trash)
                 FileManager.copyToClipboard(paths, action === "cut");
@@ -163,7 +179,30 @@ FocusScope {
             (fileView as FileList).positionViewAtIndex(row, ListView.Contain);
     }
 
+    // Bağlı değilse önce bağlanır, sonucu onMountFinished'te açılır
+    property string pendingDisk
+
+    function openDisk(volume: var) {
+        if (volume.path.length > 0) {
+            navigate(volume.path);
+        } else {
+            pendingDisk = volume.id;
+            Disks.mount(volume.id);
+        }
+    }
+
+    function openDiskMenu(volume: var, position: point) {
+        menu.volume = volume;
+        menu.disk = true;
+        menu.diskMounted = volume.state === "mounted";
+        menu.show(position);
+    }
+
     function openMenu(position: point) {
+        const paths = folder.selectedPaths();
+        menu.disk = false;
+        menu.archive = paths.length === 1 && FileManager.isArchive(paths[0]);
+        menu.canOpenWith = paths.length === 1 && FileManager.canOpenWith(paths[0]);
         menu.canPaste = FileManager.clipboardHasFiles();
         menu.show(position);
     }
@@ -172,13 +211,20 @@ FocusScope {
     function preview(name: string) {
         folder.select(0);
         if (name === "menu")
-            menu.show(Qt.point(400, 160));
+            openMenu(Qt.point(400, 60));
         else if (name === "details")
             detailsDialog.show(folder.pathAt(0));
         else if (name === "conflict")
             FileManager.transfer([folder.pathAt(folder.count - 1)], folder.pathAt(0), false);
         else if (name === "rename")
             renamingPath = folder.pathAt(0);
+        else if (name === "openwith")
+            openDialogs.choose(folder.path + "/Kira sözleşmesi.pdf",
+                               [{ id: "papers", name: "Papers" }, { id: "firefox", name: "Firefox" }]);
+        else if (name === "missing")
+            openDialogs.showMissing(folder.path + "/Kira sözleşmesi.pdf");
+        else if (name === "password")
+            openDialogs.askPassword(folder.path + "/yedek.zip", true);
     }
 
     Keys.onPressed: event => {
@@ -279,6 +325,46 @@ FocusScope {
         }
     }
 
+    Connections {
+        target: Disks
+
+        function onVolumesChanged() {
+            // Açık klasörün belleği çıkarıldı
+            if (FileManager.isOnDisk(folder.path) && !FileManager.exists(folder.path))
+                root.navigate(FileManager.home);
+        }
+
+        function onMountFinished(id: string, error: string) {
+            if (id !== root.pendingDisk)
+                return;
+            root.pendingDisk = "";
+            if (error.length > 0)
+                messageDialog.show(error);
+            else
+                openMounted.id = id;
+        }
+
+        function onEjectFinished(id: string, error: string) {
+            if (error.length > 0)
+                messageDialog.show(error);
+        }
+    }
+
+    // Belleğin klasörü, bağlama cevabından biraz sonra gelen listede yazar
+    QtObject {
+        id: openMounted
+
+        property string id
+        readonly property string path: Disks.volumes.find(volume => volume.id === id)?.path ?? ""
+
+        onPathChanged: {
+            if (path.length === 0)
+                return;
+            root.navigate(path);
+            Qt.callLater(() => openMounted.id = "");
+        }
+    }
+
     DragPreview {
         id: dragPreview
     }
@@ -296,7 +382,11 @@ FocusScope {
             Layout.fillHeight: true
             Layout.preferredWidth: 200
             path: folder.path
+            volumes: Disks.volumes
             onOpened: path => root.navigate(path)
+            onDiskOpened: volume => root.openDisk(volume)
+            onDiskEjected: volume => Disks.eject(volume.id)
+            onDiskMenuRequested: (volume, position) => root.openDiskMenu(volume, mapToItem(root, position))
         }
 
         ColumnLayout {
@@ -457,6 +547,8 @@ FocusScope {
     FileMenu {
         id: menu
 
+        property var volume: null
+
         selected: folder.selectedCount
         trash: folder.trash
         onTriggered: action => root.trigger(action)
@@ -469,6 +561,14 @@ FocusScope {
     }
 
     ConflictDialog {
+        onOpenChanged: if (!open) root.focusFiles()
+    }
+
+    OpenDialogs {
+        id: openDialogs
+
+        store: StoreCatalog
+        onCommandRequested: command => FileManager.start(command)
         onOpenChanged: if (!open) root.focusFiles()
     }
 

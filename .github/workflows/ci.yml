@@ -41,7 +41,7 @@ jobs:
         # Qt'nin WaylandCompositor paketi sistemdeki libwayland'e bağlı, aqt onu getirmiyor.
         # libvterm: Terminal (karar 0014)
         run: |
-          sudo apt-get install -y ninja-build libwayland-dev libvterm-dev libxkbcommon-dev wayland-protocols
+          sudo apt-get install -y ninja-build libwayland-dev libvterm-dev libarchive-dev libxkbcommon-dev wayland-protocols
           cmake -S shell -B build/shell -G Ninja -DANKAROS_SHELL_SHARED=ON \
             -DCMAKE_INSTALL_PREFIX="$QT_ROOT_DIR"
           cmake --build build/shell
@@ -62,12 +62,12 @@ jobs:
           mkdir -p duman-testi ~/Masaüstü/Projeler
           touch ~/Masaüstü/notlar.md ~/Masaüstü/Özgeçmiş.pdf ~/Masaüstü/yedek.zip
           for args in "" "--launcher" "--all-apps" "--search koyu" "--calendar" "--quick-settings" "--context-menu" "--switcher" \
-            "--login --error" "--lock" "--first-run"; do
+            "--login --error" "--lock" "--first-run" "--usb"; do
             name=$(echo "masaustu $args" | tr -s ' -' '_')
             xvfb-run -a -s "-screen 0 1440x900x24" build/shell/preview/ankaros-shell-preview $args \
               --screenshot "duman-testi/$name.png"
           done
-          for page in appearance wallpaper taskbar network user keyboard about; do
+          for page in appearance wallpaper taskbar network user keyboard defaults about; do
             xvfb-run -a build/shell/apps/settings/ankaros-settings --page $page \
               --screenshot "duman-testi/ayarlar_$page.png"
           done
@@ -79,6 +79,7 @@ jobs:
           mkdir -p "$HOME"/{Belgeler,Masaüstü,Resimler}
           touch "$HOME"/{notlar.txt,gezi.jpg,Belgeler/gezi.jpg}
           for args in "--view grid" "--view list --show menu" "--view grid --show details" "--view list --show conflict" \
+            "--show openwith" "--show missing" "--show password" "--usb" \
             "--trash"; do
             name=$(echo "dosyalar $args" | tr -s ' -' '_')
             xvfb-run -a build/shell/apps/files/ankaros-files $args --screenshot "duman-testi/$name.png"

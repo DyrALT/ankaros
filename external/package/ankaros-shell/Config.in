@@ -8,6 +8,11 @@ config BR2_PACKAGE_ANKAROS_SHELL
 	select BR2_PACKAGE_QT6DECLARATIVE_QUICK
 	select BR2_PACKAGE_QT6SHADERTOOLS
 	select BR2_PACKAGE_LIBVTERM # Terminal
+	select BR2_PACKAGE_LIBARCHIVE # Dosyalar: arşivler
+	select BR2_PACKAGE_BZIP2 # .tar.bz2
+	select BR2_PACKAGE_XZ # .7z, .tar.xz
+	select BR2_PACKAGE_ZLIB # .zip, .tar.gz
+	select BR2_PACKAGE_ZSTD # .tar.zst
 	help
 	  ankaros masaüstü kabuğu (Ankaros.Shell QML modülü) ve onu
 	  tam ekran gösteren önizleme uygulaması

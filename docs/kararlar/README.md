@@ -35,3 +35,4 @@ kayıt değiştirilmez. Karar değişirse yeni bir kayıt yazılır ve eskisinin
 | [0024](0024-wifi.md) | Wi-Fi: wpa_supplicant, modül sürücüler ve kapalı firmware | Kabul edildi |
 | [0025](0025-sudo.md) | Kilitli root ve kullanıcının şifresiyle sudo | Kabul edildi |
 | [0026](0026-magaza.md) | Mağaza: seçilmiş uygulamalar Debian deposundan kurulur | Kabul edildi |
+| [0027](0027-usb-bellekler.md) | USB bellekler için kendi disk servisi | Kabul edildi |

@@ -27,7 +27,9 @@ const char *usage =
     "  network wifi            çevredeki ve kayıtlı Wi-Fi ağları\n"
     "  network wifi connect AD ağa bağlan (şifre stdin'den, kayıtlı ya da açık ağda boş)\n"
     "  network wifi forget AD | on | off | scan\n"
-    "  network wifi autoconnect AD yes|no\n";
+    "  network wifi autoconnect AD yes|no\n"
+    "  disk status             takılı bellekler: bölüm, ad, durum, klasör\n"
+    "  disk mount|eject BÖLÜM  belleği aç ya da çıkar (ör. sda1)\n";
 
 std::vector<std::string> split(const std::string &line, char separator)
 {
@@ -253,7 +255,8 @@ int main(int argc, char *argv[])
     }
     const bool session = strcmp(argv[1], "session") == 0;
     const bool network = strcmp(argv[1], "network") == 0;
-    std::vector<std::string> command(argv + (session || network ? 2 : 1), argv + argc);
+    const bool disk = strcmp(argv[1], "disk") == 0;
+    std::vector<std::string> command(argv + (session || network || disk ? 2 : 1), argv + argc);
     if (command.empty()) {
         fputs(usage, stderr);
         return 2;
@@ -278,6 +281,7 @@ int main(int argc, char *argv[])
     std::vector<std::string> lines;
     const char *socketPath = session   ? ankaros::sessionSocketPath
                              : network ? ankaros::networkSocketPath
+                             : disk    ? ankaros::disksSocketPath
                                        : ankaros::initSocketPath;
     const std::string error = ankaros::request(socketPath, command, lines);
     if ((session && command[0] == "passwd") || wifi) {
@@ -288,7 +292,7 @@ int main(int argc, char *argv[])
         fprintf(stderr, "ankarosctl: %s\n", error.c_str());
         return 1;
     }
-    const bool init = !session && !network;
+    const bool init = !session && !network && !disk;
     if (wifiList) {
         printWifi(lines);
         return 0;

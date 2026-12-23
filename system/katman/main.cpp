@@ -123,8 +123,9 @@ int main(int argc, char *argv[])
                        std::to_string(gid) + " " + std::to_string(gid) + " 1"))
             return fail("kimlik eşlemesi yazılamadı");
     }
-    // Bağlamalar ankaros'a sızmasın
-    if (mount(nullptr, "/", nullptr, MS_REC | MS_PRIVATE, nullptr) != 0)
+    // Bağlamalar ankaros'a sızmasın. Ters yön açık kalır: sonradan takılan USB bellek (/run/media)
+    // çalışan uygulamada görünür, çıkarılınca ondan da ayrılır.
+    if (mount(nullptr, "/", nullptr, MS_REC | MS_SLAVE, nullptr) != 0)
         return fail("bağlamalar ayrılamadı");
 
     // pivot_root yeni kökün bir bağlama noktası olmasını ister: katman kendi üstüne bağlanır

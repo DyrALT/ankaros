@@ -1,8 +1,10 @@
 // Dosyalar'ın penceresi. Pencere çerçevesini ankaros'ta compositor çizer (karar 0007).
 import QtCore
+import QtQml
 import QtQuick
 
 import Ankaros.Files
+import Ankaros.System
 import Ankaros.UI
 
 Window {
@@ -29,6 +31,13 @@ Window {
         id: settings
 
         property string view: "grid"
+    }
+
+    // "Birlikte aç" penceresindeki uygulamaların simgeleri
+    Binding {
+        target: AppImages
+        property: "map"
+        value: Object.assign({}, StoreCatalog.icons, AppCatalog.icons)
     }
 
     FilesPanel {
