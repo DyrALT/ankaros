@@ -29,6 +29,12 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
   henüz denenmedi ([docs/ag.md](docs/ag.md), [karar 0024](docs/kararlar/0024-wifi.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
+### Değişti
+
+- Yönetici yetkisi: root artık şifresiz değil, hesabı kilitli. Yönetici işleri `sudo` ve kullanıcının şifresiyle
+  yapılıyor ([karar 0025](docs/kararlar/0025-sudo.md)).
+- Kurulum programı bilgisayarın şifresini soruyor, kurulu sistem açılışta giriş ekranıyla geliyor.
+
 ### Düzeltildi
 
 - Windows programları Retina ekranda (ölçek 2) yarı boyutta açılıyordu: ekran ölçeği artık Wine'a DPI olarak

@@ -13,6 +13,9 @@ VERSION_ID=${VERSION}
 OSREL
 ln -sf ../usr/lib/os-release "${TARGET_DIR}/etc/os-release"
 
+# git dosya iznini saklamaz, sudo ayarları yalnızca root'a okunur olmalı (visudo -c denetler)
+chmod 440 "${TARGET_DIR}"/etc/sudoers.d/*
+
 # Wi-Fi firmware'leri sıkıştırılır, çekirdek .zst uzantılı dosyayı kendisi açar (FW_LOADER_COMPRESS_ZSTD).
 # regulatory.db küçüktür ve imzasıyla birlikte olduğu gibi kalır.
 FIRMWARE="${TARGET_DIR}/lib/firmware"

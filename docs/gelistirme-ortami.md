@@ -55,7 +55,7 @@ Mac'ten bu dosyalara `~/OrbStack/ankaros-build/home/<kullanıcı>/ankaros-output
 ```bash
 ./scripts/build.sh            # ilk derleme 30-60 dk (araç zinciri dahil), sonrakiler dakikalar
 ./scripts/progress.sh         # ilerleme (canlı: makinede watch -n 5 ./scripts/progress.sh)
-./scripts/run-qemu.sh         # kullanıcı: root, şifre yok. Çıkış: Ctrl-a ardından x
+./scripts/run-qemu.sh         # kullanıcı: ankaros, şifre: ankaros, root için sudo -i. Çıkış: Ctrl-a ardından x
 ```
 
 `build.sh`'e verilen argümanlar doğrudan Buildroot'un `make` komutuna gider:
