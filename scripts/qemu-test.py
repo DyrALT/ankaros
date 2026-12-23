@@ -147,8 +147,8 @@ def move(path, x, y):
     qmp(path, "input-send-event", {"events": [axis("x", x, SCREEN_WIDTH), axis("y", y, SCREEN_HEIGHT)]})
 
 
-def button(path, down):
-    qmp(path, "input-send-event", {"events": [{"type": "btn", "data": {"down": down, "button": "left"}}]})
+def button(path, down, name="left"):
+    qmp(path, "input-send-event", {"events": [{"type": "btn", "data": {"down": down, "button": name}}]})
 
 
 def wheel(path, direction, count=1):
@@ -159,13 +159,13 @@ def wheel(path, direction, count=1):
         time.sleep(0.08)
 
 
-def click(path, x, y):
-    """Sol tıklama. İmleç taşındıktan sonra beklenir: softpipe ile bir kare yüzlerce milisaniye
+def click(path, x, y, name="left"):
+    """Tıklama. İmleç taşındıktan sonra beklenir: softpipe ile bir kare yüzlerce milisaniye
     sürebiliyor ve hareket işlenmeden basılırsa tıklama uygulamaya imlecin eski konumuyla ulaşıyor."""
     move(path, x, y)
     time.sleep(0.6)
     for down in (True, False):
-        button(path, down)
+        button(path, down, name)
         time.sleep(0.08)
 
 
@@ -263,6 +263,7 @@ def type_text(path, text):
 def run_actions(actions, qmp_path, console, log, screenshot):
     """Eylemler ";" ile ayrılır:
     click X Y      sol tıklama (1440x900 koordinatları)
+    rclick X Y     sağ tıklama (çift tıklama denenemez: kareler geciktiği için ikincisini libinput eler)
     drag X1 Y1 X2 Y2  sol düğme basılıyken sürükle
     hold X1 Y1 X2 Y2  sürükle ama düğmeyi bırakma
     up             basılı tutulan sol düğmeyi bırak
@@ -282,6 +283,8 @@ def run_actions(actions, qmp_path, console, log, screenshot):
         values = rest.split()
         if name == "click":
             click(qmp_path, float(values[0]), float(values[1]))
+        elif name == "rclick":
+            click(qmp_path, float(values[0]), float(values[1]), name="right")
         elif name == "drag":
             drag(qmp_path, *(float(v) for v in values[:4]))
         elif name == "hold":

@@ -2,8 +2,6 @@
 import QtQuick
 import QtQuick.Layouts
 
-import Ankaros.UI
-
 Item {
     id: root
 

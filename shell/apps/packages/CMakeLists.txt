@@ -11,7 +11,6 @@ qt_add_qml_module(ankaros-packages
         AppsPage.qml
         LayersPage.qml
         ListRow.qml
-        ModalDialog.qml
         PickDialog.qml
         PasswordDialog.qml
 )

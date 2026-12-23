@@ -25,6 +25,9 @@ Uygulama kullanıcının yetkisiyle çalışır. Kurma, kaldırma ve katman işl
 3. Şifre doğruysa pencere kapanır, listede aşama ve yüzde görünür. "Durdur" yalnızca indirme aşamalarında
    etkindir: paket kurulurken kesmek katmanı bozabilir.
 
+Dosyalar uygulamasında bir pakete çift tıklamak da aynı pencereyi açar (`ankaros-packages --open dosya`,
+[dosyalar.md](dosyalar.md)).
+
 `.exe` ve `.msi` dosyaları paket değildir: seçilince kullanıcının yetkisiyle açılır, şifre sorulmaz. Windows
 katmanı kurulu değilse önce onun için şifre istenir, katman kurulunca dosya kendiliğinden açılır
 ([windows.md](windows.md)).
@@ -55,5 +58,4 @@ build/shell/apps/packages/ankaros-packages.app/Contents/MacOS/ankaros-packages -
   veri bölümündedir.
 - `control` bölümü zstd ile sıkıştırılmış paketlerin bilgisi, Debian katmanı kurulu değilse gösterilemez. Paket
   yine kurulabilir.
-- Dosya yöneticisi yok, paket dosyasına çift tıklayarak kurulamaz.
 - UTM'de (gerçek GPU) denenmedi.

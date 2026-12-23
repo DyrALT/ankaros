@@ -74,6 +74,14 @@ jobs:
             xvfb-run -a build/shell/apps/packages/ankaros-packages --page $page \
               --screenshot "duman-testi/paketler_$page.png"
           done
+          export HOME="$PWD/duman-ev"
+          mkdir -p "$HOME"/{Belgeler,Masaüstü,Resimler}
+          touch "$HOME"/{notlar.txt,gezi.jpg,Belgeler/gezi.jpg}
+          for args in "--view grid" "--view list --show menu" "--view grid --show details" "--view list --show conflict" \
+            "--trash"; do
+            name=$(echo "dosyalar $args" | tr -s ' -' '_')
+            xvfb-run -a build/shell/apps/files/ankaros-files $args --screenshot "duman-testi/$name.png"
+          done
           xvfb-run -a build/shell/apps/terminal/ankaros-terminal --screenshot duman-testi/terminal.png
       - name: Duman testinin ekran görüntüleri
         if: ${{ !cancelled() }}

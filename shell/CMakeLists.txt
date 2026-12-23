@@ -1,6 +1,7 @@
 # ankaros masaüstü kabuğu ve ortak QML modülleri (karar 0013):
 #   Ankaros.UI      tema, simgeler, ortak bileşenler (qml/Ankaros/UI)
 #   Ankaros.System  sistem servislerinin istemcileri: oturum, ağ (qml/Ankaros/System)
+#   Ankaros.Files   dosya listesi ve dosya işlemleri, Dosyalar uygulaması ve masaüstü (qml/Ankaros/Files)
 #   Ankaros.Shell   masaüstü: alt çubuk, başlat paneli, giriş ve kilit ekranı (qml/Ankaros/Shell)
 # Modüller hem Mac önizlemesinde hem de compositor'da kullanılır.
 cmake_minimum_required(VERSION 3.21)
@@ -42,6 +43,7 @@ endfunction()
 
 add_subdirectory(qml/Ankaros/UI)
 add_subdirectory(qml/Ankaros/System)
+add_subdirectory(qml/Ankaros/Files)
 add_subdirectory(qml/Ankaros/Shell)
 
 # Birim testleri (Mac'te ve CI'da). ankaros imajına girmez.
@@ -70,6 +72,13 @@ if(ANKAROS_SHELL_TESTS)
     target_include_directories(appimagefile_test PRIVATE qml/Ankaros/System)
     target_link_libraries(appimagefile_test PRIVATE Qt6::Core)
     add_test(NAME appimagefile_test COMMAND appimagefile_test)
+    # Dosya işlemleri ve türleri (docs/dosyalar.md)
+    foreach(name fileoperations filetypes)
+        add_executable(${name}_test qml/Ankaros/Files/${name}_test.cpp qml/Ankaros/Files/${name}.cpp)
+        target_include_directories(${name}_test PRIVATE qml/Ankaros/Files)
+        target_link_libraries(${name}_test PRIVATE Qt6::Core)
+        add_test(NAME ${name}_test COMMAND ${name}_test)
+    endforeach()
     # Vurgu renginin hesabı (karar 0020)
     add_executable(accentcolor_test qml/Ankaros/UI/accentcolor_test.cpp
         qml/Ankaros/UI/accentcolor.cpp)
@@ -82,6 +91,7 @@ endif()
 add_subdirectory(apps/settings)
 add_subdirectory(apps/terminal)
 add_subdirectory(apps/packages)
+add_subdirectory(apps/files)
 
 option(ANKAROS_SHELL_PREVIEW "Kabuğu sıradan bir pencerede gösteren önizleme uygulamasını derle" ON)
 if(ANKAROS_SHELL_PREVIEW)

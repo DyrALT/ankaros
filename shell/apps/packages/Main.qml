@@ -11,6 +11,8 @@ Window {
     // Açılış sayfası: apps, layers
     property string page: "apps"
     property string dialog
+    // Açılınca kurulacak dosya (Dosyalar uygulamasından)
+    property string file
     // Boş değilse açılıştan kısa süre sonra pencerenin görüntüsü bu dosyaya kaydedilir ve uygulama kapanır
     property string screenshot
 
@@ -34,7 +36,11 @@ Window {
 
         anchors.fill: parent
         page: window.page
-        Component.onCompleted: panel.openDialog(window.dialog)
+        Component.onCompleted: {
+            panel.openDialog(window.dialog);
+            if (window.file.length > 0)
+                panel.openFile(window.file);
+        }
     }
 
     Timer {

@@ -26,6 +26,7 @@ qt_add_qml_module(ankaros_ui
         InputField.qml
         MenuItem.qml
         MenuSeparator.qml
+        ModalDialog.qml
         PushButton.qml
         SectionTitle.qml
         SegmentedControl.qml
