@@ -5,7 +5,7 @@
 #   ./scripts/utm-olustur.sh                    "ankaros" adıyla
 #   ./scripts/utm-olustur.sh deneme             başka bir adla
 #   ./scripts/utm-olustur.sh --guncelle deneme  var olan sanal makinenin diskini ve kernel'ini yeni
-#                                               imajla değiştir (sanal makinedeki değişiklikler silinir)
+#                                               imajla değiştir (ev klasörleri ve uygulamalar veri diskinde kalır)
 #
 # UTM'nin betik arayüzü (AppleScript) kernel ile açılışı ayarlayamıyor. Bu yüzden sanal makine önce
 # AppleScript ile oluşturulur, sonra UTM kapatılıp yapılandırma dosyasına kernel, açılış argümanları
@@ -71,7 +71,7 @@ if [ "$UPDATE" = 1 ]; then
   fi
   DISK=$(plutil -extract Drive json -o - "$BUNDLE/config.plist" \
     | python3 -c 'import json,sys; print(next(d["ImageName"] for d in json.load(sys.stdin) if d.get("ImageType") == "Disk"))')
-  echo "Disk ($DISK) ve kernel yeni imajla değiştiriliyor, sanal makinedeki değişiklikler silinir..."
+  echo "Disk ($DISK) ve kernel yeni imajla değiştiriliyor, ev klasörleri ve uygulamalar veri diskinde kalır..."
   # OrbStack klasörü dosya kilidini desteklemiyor, kilitlemeden okunur (run-qemu.sh'deki gibi)
   qemu-img convert -O qcow2 --image-opts \
     "driver=raw,file.driver=file,file.filename=$IMAGES/rootfs.ext4,file.locking=off" \

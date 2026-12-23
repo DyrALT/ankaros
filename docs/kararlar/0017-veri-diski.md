@@ -37,6 +37,6 @@ Kurulan uygulamalar ve katmanlar ikinci bir diskte, **veri diskinde** tutulur:
 
 - Sistem güncellense de kurulan uygulamalar ve katmanlar korunur.
 - Gerçek donanımda (Faz 7) kurulum programı aynı etiketle ikinci bir bölüm oluşturur.
-- Ev klasörü (`/home`) şimdilik kök dosya sisteminde kalır, ileride veri diskine taşınabilir.
+- Ev klasörü (`/home`) kök dosya sisteminde kalır. [Karar 0023](0023-ev-klasoru.md) ile veri diskine taşındı.
 - İmaja e2fsprogs eklenir (`mkfs.ext4`, `e2fsck`). Busybox'ın `mke2fs`'i yalnızca ext2 biçimlendirir,
   günlüksüz bir dosya sistemi elektrik kesintisinde bozulabilir.

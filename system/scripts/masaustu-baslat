@@ -20,7 +20,22 @@ stopping=""
 # varsayılana döner, onlar her zamanki gibi kapanır.
 trap 'stopping=1' TERM HUP
 
+# Kullanıcının klasörleri. Uygulamalar (Qt, Electron, Wine) yerlerini user-dirs.dirs'ten öğrenir. Yalnızca
+# dosya yokken oluşturulur: kullanıcı bir klasörü silerse her oturumda geri gelmez.
+user_folders() {
+  config="$HOME/.config/user-dirs.dirs"
+  [ -e "$config" ] && return
+  mkdir -p "$HOME/.config" || return
+  for entry in DESKTOP:Masaüstü DOCUMENTS:Belgeler DOWNLOAD:İndirilenler PICTURES:Resimler MUSIC:Müzik \
+    VIDEOS:Videolar; do
+    mkdir -p "$HOME/${entry#*:}"
+    # shellcheck disable=SC2016 # $HOME dosyada olduğu gibi durur, okuyan uygulama açar
+    printf 'XDG_%s_DIR="$HOME/%s"\n' "${entry%%:*}" "${entry#*:}"
+  done >"$config.yeni" && mv "$config.yeni" "$config"
+}
+
 if [ "$1" != "--login" ]; then
+  user_folders
   runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
   # Önceki oturumdan kalan soket ve kilitler yeni servislerin başlamasını engellemesin
   rm -f "$runtime/bus" "$runtime/pipewire-0" "$runtime/pipewire-0.lock" "$runtime/pipewire-0-manager" \
