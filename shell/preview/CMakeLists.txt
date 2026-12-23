@@ -10,7 +10,7 @@ qt_add_qml_module(ankaros-shell-preview
 target_link_libraries(ankaros-shell-preview PRIVATE Qt6::Quick)
 if(NOT ANKAROS_SHELL_SHARED)
     # Statik modülün eklentisi uygulamaya bağlanır ve main.cpp'de elle kaydedilir.
-    target_link_libraries(ankaros-shell-preview PRIVATE ankaros_shellplugin ankaros_uiplugin ankaros_systemplugin)
+    target_link_libraries(ankaros-shell-preview PRIVATE ankaros_shellplugin ankaros_uiplugin ankaros_filelibplugin ankaros_systemplugin)
     target_compile_definitions(ankaros-shell-preview PRIVATE ANKAROS_SHELL_STATIC)
 endif()
 

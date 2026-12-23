@@ -11,6 +11,7 @@
 Q_IMPORT_QML_PLUGIN(Ankaros_ShellPlugin)
 Q_IMPORT_QML_PLUGIN(Ankaros_UIPlugin)
 Q_IMPORT_QML_PLUGIN(Ankaros_SystemPlugin)
+Q_IMPORT_QML_PLUGIN(Ankaros_FilesPlugin)
 #endif
 
 int main(int argc, char *argv[])

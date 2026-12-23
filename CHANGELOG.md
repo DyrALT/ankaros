@@ -22,6 +22,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - Dosyalar: dosya yöneticisi. Izgara ve liste görünümü, arama, kopyalama, taşıma, sürükleyip bırakma, yeniden
   adlandırma ve çöp kutusu. `.deb`, `.rpm`, AppImage, `.exe` ve `.msi` dosyaları çift tıklayınca Paket Merkezi'nde ya da
   Windows katmanında açılıyor ([docs/dosyalar.md](docs/dosyalar.md)).
+- Masaüstünde dosyalar: `~/Masaüstü`'ndekiler masaüstünde görünüyor, pencerelerle masaüstü arasında sürüklenebiliyor ve
+  kopyalanıp yapıştırılabiliyor. Sağ tık menüsüne Yeni klasör, Yeni metin dosyası ve Yapıştır eklendi.
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Düzeltildi

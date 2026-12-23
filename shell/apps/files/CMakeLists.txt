@@ -11,8 +11,6 @@ qt_add_qml_module(ankaros-files
         Toolbar.qml
         FileGrid.qml
         FileList.qml
-        FileMenu.qml
-        JobCard.qml
 )
 
 target_link_libraries(ankaros-files PRIVATE Qt6::Quick)

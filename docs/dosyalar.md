@@ -25,6 +25,23 @@ Kullanıcının yetkisiyle çalışır, root servisi yoktur.
 | Backspace, Alt+Sol / Alt+Sağ / Alt+Yukarı | Geri / ileri / üst klasör |
 | Harfler | O harflerle başlayan dosyaya git |
 
+## Masaüstü
+
+`~/Masaüstü`'ndeki dosyalar masaüstünde sağ üstten aşağı doğru dizilir (`DesktopFiles.qml`). Aynı seçim, menü, kısayol
+ve iletişim pencereleri kullanılır. Boş yere sağ tık masaüstü menüsünü açar: Yeni klasör, Yeni metin dosyası, Yapıştır
+ve görünüm maddeleri ([masaustu-menusu.md](masaustu-menusu.md)). Giriş ekranında dosyalar gösterilmez.
+
+Masaüstü bir Wayland uygulaması değil, compositor'ın parçasıdır. Pencerelerle konuşması bu yüzden ayrıca kuruldu:
+
+- **Sürükleme** (`compositor/desktopdrag.cpp`): compositor kendi soketine, masaüstünün yerine geçen küçük bir istemci
+  bağlar. Masaüstünden sürüklenen dosyalar uygulamalara standart yolla (`wl_data_source`, `text/uri-list`) gider,
+  uygulamalardan masaüstüne bırakılanlar aynı yolla gelir. Qt'ye yama gerekmez. Başlık çubuğuna ya da alt çubuğa
+  bırakmak iptaldir.
+- **Sürükleme resmi:** uygulamanın verdiği resmi (`wl_data_device.start_drag` icon) compositor imlecin yanında çizer.
+- **Pano:** compositor uygulamaların kopyaladığını kendi panosuna alır, masaüstünde kopyalanan dosyaları uygulamalara
+  sunar (`ankaroscompositor.cpp`, [pano.md](pano.md)).
+- **Klavye:** masaüstüne tıklanınca pencereler odağı bırakır, kısayollar masaüstüne gider.
+
 ## Dosyayı ne açar
 
 `filetypes::openCommand` karar verir:
@@ -53,6 +70,8 @@ Kullanıcının yetkisiyle çalışır, root servisi yoktur.
 | `shell/qml/Ankaros/Files/foldermodel.cpp` | Bir klasörün listesi: izleme, sıralama, seçim, arama (`FolderModel`) |
 | `shell/qml/Ankaros/Files/filemanager.cpp` | İş sırası, çakışma sorusu, pano (`FileManager`) |
 | `shell/qml/Ankaros/Files/*.qml` | Dosya öğesi, fare davranışı, sürükleme resmi, iletişim pencereleri |
+| `shell/qml/Ankaros/Shell/DesktopFiles.qml` | Masaüstündeki dosyalar |
+| `compositor/desktopdrag.cpp` | Masaüstü ile pencereler arasında sürükleme |
 | `shell/apps/files/` | Pencere: kenar çubuğu, araç çubuğu, ızgara, liste, menü, kısayollar |
 
 `fileoperations_test` ve `filetypes_test` `ctest` ile çalışır. Mac'te denemek için (gerçek dosyalarına dokunmasın diye
@@ -68,6 +87,7 @@ HOME=/tmp/deneme-ev build/shell/apps/files/ankaros-files.app/Contents/MacOS/anka
 ## Bilinen eksikler
 
 - Çift tıklama QEMU'da (yazılımsal çizim) denenemiyor, Enter ile aynı kodu çalıştırır.
+- Masaüstündeki öğelerin yeri değiştirilemez, ada göre dizilir. Ekrana sığmayan sütunlar görünmez.
 - USB bellekler kendiliğinden bağlanmaz, kenar çubuğunda görünmez.
 - Arşivler açılamaz, resimlerin küçük önizlemesi yoktur.
 - Geri al (Ctrl+Z) yoktur, silinen dosya çöp kutusundan geri yüklenir.

@@ -18,6 +18,7 @@ GridView {
     signal menuRequested(position: point)
     signal fileDragPrepared(icon: string)
     signal fileDragStarted
+    signal fileDragEnded
     signal renamed(path: string, name: string)
     signal renameCancelled
 
@@ -140,6 +141,7 @@ GridView {
                 onMenuRequested: position => root.menuRequested(mapToItem(root, position))
                 onDragPrepared: root.fileDragPrepared(cell.icon)
                 onDragStarted: root.fileDragStarted()
+                onDragEnded: root.fileDragEnded()
             }
 
             DropArea {

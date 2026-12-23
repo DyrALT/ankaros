@@ -426,6 +426,7 @@ FocusScope {
             onMenuRequested: position => root.openMenu(mapToItem(root, position))
             onFileDragPrepared: icon => dragPreview.prepare(folder.selectedPaths(), icon)
             onFileDragStarted: if (!folder.trash) dragPreview.start()
+            onFileDragEnded: dragPreview.cancel()
             onRenamed: (path, name) => root.rename(path, name)
             onRenameCancelled: {
                 root.renamingPath = "";
@@ -444,6 +445,7 @@ FocusScope {
             onMenuRequested: position => root.openMenu(mapToItem(root, position))
             onFileDragPrepared: icon => dragPreview.prepare(folder.selectedPaths(), icon)
             onFileDragStarted: if (!folder.trash) dragPreview.start()
+            onFileDragEnded: dragPreview.cancel()
             onRenamed: (path, name) => root.rename(path, name)
             onRenameCancelled: {
                 root.renamingPath = "";

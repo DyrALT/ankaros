@@ -16,8 +16,10 @@ qt_add_qml_module(ankaros_filelib
         DetailsDialog.qml
         DragPreview.qml
         FileIcon.qml
+        FileMenu.qml
         FileMouseArea.qml
         FileTile.qml
+        JobCard.qml
         MessageDialog.qml
         NameField.qml
     SOURCES

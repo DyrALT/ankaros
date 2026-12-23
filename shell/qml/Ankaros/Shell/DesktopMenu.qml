@@ -10,6 +10,13 @@ GlassPanel {
     // Menü şu an gösteriliyor mu. Kapanırken soluklaşır, görünmez olunca fare olaylarını almaz.
     property bool open: false
 
+    // Masaüstünde dosyalar gösteriliyor mu, panoda dosya var mı
+    property bool files: false
+    property bool canPaste: false
+
+    signal newFolderRequested
+    signal newTextFileRequested
+    signal pasteRequested
     signal wallpaperRequested
     signal appearanceRequested
     signal themeToggleRequested
@@ -39,6 +46,34 @@ GlassPanel {
         anchors.fill: parent
         anchors.margins: 6
         spacing: 2
+
+        MenuItem {
+            visible: root.files
+            icon: "newFolder"
+            label: qsTr("Yeni klasör")
+            shortcut: qsTr("Ctrl+Shift+N")
+            onClicked: root.newFolderRequested()
+        }
+
+        MenuItem {
+            visible: root.files
+            icon: "document"
+            label: qsTr("Yeni metin dosyası")
+            onClicked: root.newTextFileRequested()
+        }
+
+        MenuItem {
+            visible: root.files
+            enabled: root.canPaste
+            icon: "paste"
+            label: qsTr("Yapıştır")
+            shortcut: qsTr("Ctrl+V")
+            onClicked: root.pasteRequested()
+        }
+
+        MenuSeparator {
+            visible: root.files
+        }
 
         MenuItem {
             icon: "image"

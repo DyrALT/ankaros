@@ -11,6 +11,8 @@ find_package(Qt6 6.9 REQUIRED COMPONENTS Quick WaylandCompositor WaylandComposit
 # Klavye düzeninin compositor'ın kendi arayüzüne anında uygulanması (keyboardlayout.cpp)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+# Masaüstüyle pencereler arasında dosya sürükleme (desktopdrag.cpp)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 # Qt'de olmayan protokollerin tanımları (docs/wayland-protokolleri.md)
 pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 if(NOT WAYLAND_PROTOCOLS_DIR)
@@ -36,6 +38,8 @@ qt_add_qml_module(ankaros-compositor
         applauncher.cpp
         cursorshape.h
         cursorshape.cpp
+        desktopdrag.h
+        desktopdrag.cpp
         globalkeys.h
         globalkeys.cpp
         keyboardlayout.h
@@ -60,6 +64,6 @@ target_include_directories(ankaros-compositor PRIVATE ${CMAKE_CURRENT_BINARY_DIR
 
 target_link_libraries(ankaros-compositor PRIVATE Qt6::Quick Qt6::WaylandCompositor
     Qt6::WaylandCompositorPrivate Qt6::GuiPrivate
-    PkgConfig::XKBCOMMON)
+    PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT)
 
 install(TARGETS ankaros-compositor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

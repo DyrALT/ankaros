@@ -1,8 +1,7 @@
 # Masaüstü sağ tık menüsü
 
-Boş masaüstüne sağ tıklayınca imlecin yerinde bir menü açılır (`DesktopMenu.qml`). Menü şimdilik **sistemde
-zaten var olan işlevlerle** kuruldu: yeni servis, sinyal ya da compositor değişikliği yok. İçeriği daha sonra
-güncellenecek (yeni maddeler, alt çubuk simgesi ve başlık çubuğu menüleri).
+Boş masaüstüne sağ tıklayınca imlecin yerinde bir menü açılır (`DesktopMenu.qml`). Dosyaların ve klasörlerin
+kendi menüsü vardır (`FileMenu.qml`, [dosyalar.md](dosyalar.md)).
 
 ## Davranış
 
@@ -18,6 +17,8 @@ güncellenecek (yeni maddeler, alt çubuk simgesi ve başlık çubuğu menüleri
 
 | Madde | Ne yapar | Dayandığı mevcut işlev |
 |---|---|---|
+| Yeni klasör, Yeni metin dosyası | `~/Masaüstü`'nde oluşturur, adını hemen değiştirmeye açar | `DesktopFiles.trigger()` |
+| Yapıştır | Panodaki dosyaları yapıştırır, panoda dosya yoksa soluktur | `DesktopFiles.trigger()` |
 | Duvar kağıdını değiştir | Ayarlar'ı Duvar kağıdı sayfasında açar (açıksa o sayfaya geçer) | `settingsRequested("wallpaper")` |
 | Görünüm ayarları | Ayarlar'ı Görünüm sayfasında açar | `settingsRequested("appearance")` |
 | Koyu/Açık temaya geç | Temayı değiştirir. Ayar kalıcıdır ve bütün uygulamalara yayılır (karar 0015). Etiket şu anki temaya göre değişir | `Appearance.darkMode` |

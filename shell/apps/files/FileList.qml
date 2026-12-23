@@ -23,6 +23,7 @@ Item {
     signal menuRequested(position: point)
     signal fileDragPrepared(icon: string)
     signal fileDragStarted
+    signal fileDragEnded
     signal renamed(path: string, name: string)
     signal renameCancelled
 
@@ -165,6 +166,7 @@ Item {
                 onMenuRequested: position => root.menuRequested(mapToItem(root, position))
                 onDragPrepared: root.fileDragPrepared(line.icon)
                 onDragStarted: root.fileDragStarted()
+                onDragEnded: root.fileDragEnded()
             }
 
             DropArea {

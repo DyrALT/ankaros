@@ -1,7 +1,6 @@
 // Süren kopyalama ya da taşımanın ilerlemesi. Yüzde bilinmiyorsa (-1) yalnızca başlık görünür.
 import QtQuick
 
-import Ankaros.Files
 import Ankaros.UI
 
 Rectangle {

@@ -3,6 +3,7 @@
 // Wayland'e özgü hiçbir tür import edilmez. Dış dünyadan gelen veriler property olarak verilir.
 import QtQuick
 
+import Ankaros.Files
 import Ankaros.UI
 
 Item {
@@ -64,6 +65,20 @@ Item {
     property var switcherWindows: []
     property int switcherIndex: -1
 
+    // Masaüstünde ~/Masaüstü'ndeki dosyalar gösterilsin mi (giriş ekranında gösterilmez)
+    property bool filesVisible: true
+    // Bir noktadaki uygulama penceresi, yoksa null: function(point). Compositor verir.
+    property var windowAt: null
+
+    // Masaüstündeki bir dosya açılacak: ["ankaros-files", "/home/..."]
+    signal commandRequested(command: list<string>)
+    // Masaüstüne tıklandı, klavye ona geçmeli
+    signal filesActivated
+    // Masaüstünden dosya sürükleniyor. window: imlecin altındaki pencere, yoksa null
+    signal fileDragStarted(uriList: string)
+    signal fileDragMoved(position: point, window: var)
+    signal fileDragEnded(position: point, window: var)
+
     // Kullanıcı bir uygulamayı başlattığında. Compositor bunu dinleyip uygulamayı çalıştırır ya da
     // penceresi açıksa öne getirir.
     signal appLaunched(string app)
@@ -83,12 +98,27 @@ Item {
         desktopMenu.open = false;
     }
 
+    // Sahnedeki bir nokta boş masaüstünde ya da oradaki bir dosyada mı
+    function desktopAt(position) {
+        return filesVisible && !shellAt(position) && !(windowAt ? windowAt(position) : null);
+    }
+
+    // Bir uygulamadan sürüklenen dosyalar: üstünden geçilen klasör vurgulanır, bırakılınca oraya taşınır
+    function dragOver(position) {
+        desktopFiles.dropFolder = desktopAt(position) ? desktopFiles.folderAt(position) : "";
+    }
+
+    function dropFiles(urls, position) {
+        desktopFiles.drop(urls, position);
+    }
+
     // Masaüstü menüsünü bir noktada aç (sahne koordinatları). Başka paneller kapanır, menü ekranın
     // ve alt çubuğun dışına taşmaz.
     function showContextMenu(position) {
         if (locked || switcher.visible)
             return;
         closePanels();
+        desktopMenu.canPaste = filesVisible && FileManager.clipboardHasFiles();
         desktopMenu.x = Math.max(Theme.spacing.sm, Math.min(position.x, width - desktopMenu.width - Theme.spacing.sm));
         desktopMenu.y = Math.max(Theme.spacing.sm, Math.min(position.y, workArea.height - desktopMenu.height));
         desktopMenu.open = true;
@@ -129,7 +159,7 @@ Item {
     // Sahnedeki bir nokta masaüstünün kendi arayüzünde mi (alt çubuk, açık paneller, pencere geçişi).
     // Öyleyse o noktaya tıklamak arkadaki pencereyi öne getirmez.
     function shellAt(position) {
-        if (switcher.visible || root.locked)
+        if (switcher.visible || root.locked || desktopFiles.busy)
             return true;
         for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu]) {
             if (item.visible && item.contains(item.mapFromItem(null, position)))
@@ -155,12 +185,27 @@ Item {
             anchors.fill: parent
         }
 
-        // Boş masaüstüne sağ tık. Pencereler bunun üstünde olduğu için pencerenin içindeki sağ tık
-        // uygulamaya gider. Basınca açılır: kısa tıklamalar yavaş çizimde TapHandler'da kaybolabiliyor.
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton
-            onPressed: mouse => root.showContextMenu(Qt.point(mouse.x, mouse.y))
+        // Masaüstündeki dosyalar ve boş yere sağ tık. Pencereler bunun üstünde olduğu için pencerenin
+        // içindeki tıklamalar uygulamaya gider.
+        DesktopFiles {
+            id: desktopFiles
+
+            width: root.workArea.width
+            height: root.workArea.height
+            overlay: fileOverlay
+            enabled: !root.locked
+            filesVisible: root.filesVisible
+            onMenuRequested: position => root.showContextMenu(position)
+            onActivated: root.filesActivated()
+            onCommandRequested: command => root.commandRequested(command)
+            onDragStarted: uriList => root.fileDragStarted(uriList)
+            onDragMoved: position => root.fileDragMoved(position, root.windowAt ? root.windowAt(position) : null)
+            onDragEnded: position => {
+                const window = root.windowAt ? root.windowAt(position) : null;
+                root.fileDragEnded(position, window);
+                if (!window && root.desktopAt(position))
+                    desktopFiles.drop(desktopFiles.draggedUrls(), position);
+            }
         }
 
         Item {
@@ -223,6 +268,19 @@ Item {
         id: desktopMenu
 
         backdrop: scene
+        files: root.filesVisible
+        onNewFolderRequested: {
+            open = false;
+            desktopFiles.trigger("newFolder");
+        }
+        onNewTextFileRequested: {
+            open = false;
+            desktopFiles.trigger("newTextFile");
+        }
+        onPasteRequested: {
+            open = false;
+            desktopFiles.trigger("paste");
+        }
         onWallpaperRequested: {
             open = false;
             root.settingsRequested("wallpaper");
@@ -386,6 +444,13 @@ Item {
         windows: root.switcherWindows
         currentIndex: root.switcherIndex
         onActivated: index => root.switcherActivated(index)
+    }
+
+    // Masaüstündeki dosyaların menüsü, iletişim pencereleri ve sürüklenen dosyaların resmi
+    Item {
+        id: fileOverlay
+
+        anchors.fill: parent
     }
 
     // Kilit ekranı her şeyin üstünde. Arkasındaki sahne bulanık görünür.

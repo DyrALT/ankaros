@@ -57,6 +57,7 @@ public:
     // Dosyaları folder'a kopyalar ya da taşır
     Q_INVOKABLE void transfer(const QStringList &paths, const QString &folder, bool move);
     // Bırakılan dosyalar: aynı diskteyse taşınır, başka diskteyse ya da Ctrl basılıysa kopyalanır
+    Q_INVOKABLE QList<QUrl> urls(const QStringList &paths) const;
     Q_INVOKABLE void drop(const QList<QUrl> &urls, const QString &folder);
     // skip, both (yeni ad), replace (eskisi çöp kutusuna gider), cancel
     Q_INVOKABLE void resolveConflict(const QString &action);

@@ -535,6 +535,14 @@ QString FileManager::uriList(const QStringList &paths) const
     return text;
 }
 
+QList<QUrl> FileManager::urls(const QStringList &paths) const
+{
+    QList<QUrl> urls;
+    for (const QString &path : paths)
+        urls.append(QUrl::fromLocalFile(path));
+    return urls;
+}
+
 QStringList FileManager::pathsFromUrls(const QList<QUrl> &urls) const
 {
     QStringList paths;
