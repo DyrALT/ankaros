@@ -18,6 +18,9 @@ MouseArea {
     // Basılınca: sürükleme resmi hazırlanabilir
     signal dragPrepared
     signal dragStarted
+    // Masaüstünde: sürükleme burada sürer. Uygulamada Drag devralır, bunlar gelmez.
+    signal dragMoved(position: point)
+    signal dragEnded(position: point, cancelled: bool)
 
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     hoverEnabled: true
@@ -45,7 +48,11 @@ MouseArea {
             dragPrepared();
     }
     onPositionChanged: mouse => {
-        if (dragging || !(mouse.buttons & Qt.LeftButton) || !model.isSelected(row))
+        if (dragging) {
+            dragMoved(Qt.point(mouse.x, mouse.y));
+            return;
+        }
+        if (!(mouse.buttons & Qt.LeftButton) || !model.isSelected(row))
             return;
         if (Math.hypot(mouse.x - pressPoint.x, mouse.y - pressPoint.y) < 8)
             return;
@@ -53,9 +60,18 @@ MouseArea {
         selectOnRelease = false;
         dragStarted();
     }
-    onReleased: {
+    onReleased: mouse => {
+        if (dragging)
+            dragEnded(Qt.point(mouse.x, mouse.y), false);
+        dragging = false;
         if (selectOnRelease)
             model.select(row);
+        selectOnRelease = false;
+    }
+    onCanceled: {
+        if (dragging)
+            dragEnded(pressPoint, true);
+        dragging = false;
         selectOnRelease = false;
     }
     onDoubleClicked: mouse => {

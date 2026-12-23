@@ -101,7 +101,7 @@ terminali bu yüzden açılmamıştı). B adımında ölçülecek, gerekenler ek
 
 | Protokol | Ne için | Durum |
 |---|---|---|
-| `wl_seat` sürüm 5, `wl_data_device_manager` 3 | Klavye/fare olayları, sürükle-bırak | Var: Qt 6.9.1'e yama (`external/patches/qt6wayland/`). Dış uygulamayla sürükle-bırak denenmedi. |
+| `wl_seat` sürüm 5, `wl_data_device_manager` 3 | Klavye/fare olayları, sürükle-bırak | Var: Qt 6.9.1'e yama (`external/patches/qt6wayland/`). Pencerelerle masaüstü arasında sürükle-bırak: [dosyalar.md](dosyalar.md). |
 | `xdg-decoration` | Pencere çerçevesini compositor'ın çizmesi | Var (karar 0007) |
 | `linux-dmabuf`, `viewporter`, `xdg-output` | GPU arabellekleri, ölçekleme, ekran bilgisi | Var, Qt'den |
 | `primary-selection`, `xdg-activation`, `cursor-shape` | Seçili metni orta tuşla yapıştırma, pencere öne getirme, imleç | Var, kendimiz yazdık |

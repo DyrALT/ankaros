@@ -6,8 +6,8 @@
 class SpiceAgent;
 
 // WaylandCompositor'ın kendisi, tek farkla: uygulamalardan birinin panoya koyduğu metni görebilir
-// ve panoyu kendisi değiştirebilir. Sanal makinede ekranı açan programla (UTM) pano paylaşımı
-// bunu kullanır (SpiceAgent, docs/pano.md). SPICE kanalı yoksa hiçbir şey değişmez.
+// ve panoyu kendisi değiştirebilir. Masaüstündeki dosyaları kopyalayıp yapıştırmak ve sanal
+// makinede ekranı açan programla (UTM) pano paylaşımı bunu kullanır (SpiceAgent, docs/pano.md).
 // QML'deki WaylandCompositor tipi bu sınıftır (içine yazılan WaylandOutput, XdgShell gibi
 // eklentileri o toplar), bu yüzden QWaylandQuickCompositor'dan değil ondan türer.
 class AnkarosCompositor : public QWaylandQuickCompositorQuickExtensionContainer
@@ -24,6 +24,7 @@ protected:
     void retainedSelectionReceived(QMimeData *mimeData) override;
 
 private:
+    void shareFiles();
     void setHostText(const QString &text);
     void injectMouse(int x, int y, quint32 buttons, int display);
 

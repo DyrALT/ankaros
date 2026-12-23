@@ -7,9 +7,10 @@ endif()
 qt_add_qml_module(ankaros_shell
     URI Ankaros.Shell
     VERSION 1.0
-    DEPENDENCIES Ankaros.UI
+    DEPENDENCIES Ankaros.UI Ankaros.Files
     QML_FILES
         Desktop.qml
+        DesktopFiles.qml
         DesktopMenu.qml
         TaskBar.qml
         TaskItem.qml

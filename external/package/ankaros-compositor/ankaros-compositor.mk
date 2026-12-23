@@ -22,6 +22,7 @@ ANKAROS_COMPOSITOR_DEPENDENCIES = \
 	qt6base \
 	qt6declarative \
 	qt6wayland \
+	wayland \
 	wayland-protocols
 
 ANKAROS_COMPOSITOR_CONF_OPTS = \

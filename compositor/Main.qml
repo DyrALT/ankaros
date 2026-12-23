@@ -208,6 +208,14 @@ AnkarosCompositor {
                 battery: Battery
                 audio: Audio
                 visible: !Session.greeter
+                filesVisible: !Session.greeter
+                windowAt: position => compositor.windowAt(position)
+                onCommandRequested: command => AppLauncher.run(command, compositor.socketName)
+                // Klavye masaüstüne geçer, pencereler odağı bırakır
+                onFilesActivated: GlobalKeys.clearKeyboardFocus(compositor.defaultSeat)
+                onFileDragStarted: uriList => desktopDrag.start(uriList)
+                onFileDragMoved: (position, window) => desktopDrag.move(position, window)
+                onFileDragEnded: (position, window) => desktopDrag.finish(position, window)
                 // Öndeki pencere büyütülmüşse (tam ekran) alt çubuk gizlenir
                 fullscreen: {
                     let top = null;
@@ -233,6 +241,28 @@ AnkarosCompositor {
                 onSwitcherActivated: index => {
                     compositor.switcherIndex = index;
                     compositor.finishSwitch(true);
+                }
+            }
+
+            // Bir uygulamadan sürüklenen şeyin imlecin yanındaki resmi (uygulama çizer)
+            WaylandQuickItem {
+                id: dragIcon
+
+                property point offset
+
+                surface: compositor.defaultSeat?.drag.icon ?? null
+                visible: surface !== null
+                inputEventsEnabled: false
+                x: desktopDrag.position.x + offset.x
+                y: desktopDrag.position.y + offset.y
+                onSurfaceChanged: offset = Qt.point(0, 0)
+
+                Connections {
+                    target: dragIcon.surface
+
+                    function onOffsetForNextFrame(offset: point) {
+                        dragIcon.offset = Qt.point(dragIcon.offset.x + offset.x, dragIcon.offset.y + offset.y);
+                    }
                 }
             }
 
@@ -436,6 +466,20 @@ AnkarosCompositor {
             window.takeFocus();
         }
     }
+
+    // Pencerelerle masaüstü arasında dosya sürükleme
+    DesktopDrag {
+        id: desktopDrag
+
+        compositor: compositor
+        onMoved: position => {
+            hover(position, desktop.desktopAt(position));
+            desktop.dragOver(position);
+        }
+        onDropped: (urls, position) => desktop.dropFiles(urls, position)
+    }
+
+    onCreatedChanged: if (created && !Session.greeter) desktopDrag.open()
 
     // Uygulamalardan kendi başlık çubuklarını çizmemelerini iste, çerçeveyi biz çiziyoruz (karar 0007).
     XdgDecorationManagerV1 {

@@ -1,5 +1,6 @@
 #include "applauncher.h"
 
+#include <QDir>
 #include <QLoggingCategory>
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -8,7 +9,12 @@ Q_LOGGING_CATEGORY(lcLauncher, "ankaros.launcher")
 
 bool AppLauncher::launch(const QString &command, const QString &waylandDisplay) const
 {
-    QStringList arguments = QProcess::splitCommand(command);
+    return run(QProcess::splitCommand(command), waylandDisplay);
+}
+
+bool AppLauncher::run(const QStringList &command, const QString &waylandDisplay) const
+{
+    QStringList arguments = command;
     if (arguments.isEmpty()) {
         qCWarning(lcLauncher) << "Boş komut";
         return false;
@@ -37,11 +43,13 @@ bool AppLauncher::launch(const QString &command, const QString &waylandDisplay) 
                            QStringLiteral("1000"));
     process.setProcessEnvironment(environment);
 
+    process.setWorkingDirectory(QDir::homePath());
+
     qint64 pid = 0;
     if (!process.startDetached(&pid)) {
-        qCWarning(lcLauncher) << "Başlatılamadı:" << command << process.errorString();
+        qCWarning(lcLauncher) << "Başlatılamadı:" << command.join(u' ') << process.errorString();
         return false;
     }
-    qCInfo(lcLauncher) << "Başlatıldı:" << command << "pid" << pid;
+    qCInfo(lcLauncher) << "Başlatıldı:" << command.join(u' ') << "pid" << pid;
     return true;
 }

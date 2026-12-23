@@ -2,6 +2,7 @@
 
 #include "spiceagent.h"
 
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QMimeData>
@@ -44,12 +45,14 @@ void AnkarosCompositor::componentComplete()
     // Giriş ekranında pano paylaşılmaz: oturum açmamış birinin Mac'in panosunu okuması gerekmez
     if (QCoreApplication::arguments().contains(QStringLiteral("--login")))
         return;
-    m_spice = SpiceAgent::open(this);
-    if (!m_spice)
-        return;
     // Uygulama panoya bir şey koyunca compositor içeriği okur (retainedSelectionReceived). Yan
     // etkisi: kopyalanan metin, kopyalayan uygulama kapansa da panoda kalır.
     setRetainedSelectionEnabled(true);
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this,
+            &AnkarosCompositor::shareFiles);
+    m_spice = SpiceAgent::open(this);
+    if (!m_spice)
+        return;
     connect(m_spice, &SpiceAgent::hostTextReceived, this, &AnkarosCompositor::setHostText);
     // Pano paylaşımı açıkken UTM fareyi ajan kanalından gönderir, sanal tablet sessiz kalır
     connect(m_spice, &SpiceAgent::mouseStateReceived, this, &AnkarosCompositor::injectMouse);
@@ -59,7 +62,16 @@ void AnkarosCompositor::componentComplete()
 void AnkarosCompositor::retainedSelectionReceived(QMimeData *mimeData)
 {
     // overrideSelection de bu işlevi çağırır: Mac'ten gelen metin Mac'e geri gönderilmez
-    if (m_overriding || !m_spice || !mimeData)
+    if (m_overriding || !mimeData)
+        return;
+    // Compositor'ın kendi panosu: masaüstü, uygulamalarda kopyalanan dosyaları buradan yapıştırır
+    auto *copy = new QMimeData;
+    for (const QString &format : mimeData->formats())
+        copy->setData(format, mimeData->data(format));
+    m_overriding = true;
+    QGuiApplication::clipboard()->setMimeData(copy);
+    m_overriding = false;
+    if (!m_spice)
         return;
     QString text;
     if (mimeData->hasFormat(QStringLiteral("text/plain;charset=utf-8")))
@@ -67,6 +79,17 @@ void AnkarosCompositor::retainedSelectionReceived(QMimeData *mimeData)
     else if (mimeData->hasText())
         text = mimeData->text();
     m_spice->setGuestText(text);
+}
+
+// Masaüstünde kopyalanan dosyalar uygulamalarda yapıştırılabilsin
+void AnkarosCompositor::shareFiles()
+{
+    const QMimeData *data = QGuiApplication::clipboard()->mimeData();
+    if (m_overriding || !data || !data->hasUrls())
+        return;
+    m_overriding = true;
+    overrideSelection(data);
+    m_overriding = false;
 }
 
 void AnkarosCompositor::setHostText(const QString &text)

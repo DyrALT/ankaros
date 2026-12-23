@@ -25,7 +25,8 @@ panosunu bilir. ankaros'ta aynı protokolün (spice-protocol, `vd_agent.h`) pano
   kipi, `ankaroscompositor.cpp`). Metin varsa UTM'ye `CLIPBOARD_GRAB` gönderilir. Mac'te yapıştırılınca UTM metni
   ister, compositor gönderir.
 - Mac'ten gelen metin Mac'e geri bildirilmez, döngü olmaz.
-- Kanal yoksa (pano paylaşımı kapalı sanal makine, gerçek bilgisayar) hiçbir şey değişmez. Giriş ekranında pano
+- Kanal yoksa (pano paylaşımı kapalı sanal makine, gerçek bilgisayar) içerik dışarı gönderilmez. Compositor yine de
+  okur: masaüstü, uygulamalarda kopyalanan dosyaları yapıştırabilsin ([dosyalar.md](dosyalar.md)). Giriş ekranında pano
   paylaşılmaz.
 
 ## Fare
@@ -49,9 +50,9 @@ sonra saklanan içerik) yalnızca o an odakta olan uygulama görüyordu.
 
 ## Yan etki
 
-Qt'nin "retained selection" kipi açıkken compositor kopyalanan her içeriği (bütün biçimleriyle) okur. Kopyalayan
-uygulama kapansa da içerik panoda kalır. Çok büyük içerik kopyalandığında (ör. büyük bir resim) bu bir miktar
-bellek ve zaman alır. UTM'ye yalnızca metin gönderilir, en fazla 8 MB.
+Qt'nin "retained selection" kipi hep açıktır (giriş ekranı dışında): compositor kopyalanan her içeriği (bütün
+biçimleriyle) okur. Kopyalayan uygulama kapansa da içerik panoda kalır. Çok büyük içerik kopyalandığında (ör. büyük
+bir resim) bu bir miktar bellek ve zaman alır. UTM'ye yalnızca metin gönderilir, en fazla 8 MB.
 
 ## UTM ayarı
 
