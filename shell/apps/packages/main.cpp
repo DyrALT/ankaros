@@ -3,6 +3,7 @@
 //
 //   ankaros-packages                 Uygulamalar sayfasıyla açılır
 //   ankaros-packages --page layers   Katmanlar sayfasıyla
+//   ankaros-packages --open dosya    dosyayı kurar ya da (Windows programıysa) açar
 //   ankaros-packages --screenshot d  açılıştan kısa süre sonra pencerenin görüntüsünü kaydedip
 //   çıkar (CI). --dialog pick|install|remove ile bir iletişim penceresi de açılır
 #include <QGuiApplication>
@@ -35,6 +36,7 @@ int main(int argc, char *argv[])
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({
         {QStringLiteral("page"), option("--page", QStringLiteral("apps"))},
+        {QStringLiteral("file"), option("--open")},
         {QStringLiteral("dialog"), option("--dialog")},
         {QStringLiteral("screenshot"), option("--screenshot")},
     });

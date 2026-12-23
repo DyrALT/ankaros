@@ -9,6 +9,7 @@
 | [ag.md](ag.md) | Kablolu ağ servisi (ankaros-network) ve Ayarlar › Ağ |
 | [katmanlar.md](katmanlar.md) | Uyumluluk katmanları: `ank katman`, `ankaros-katman`, Debian katmanı |
 | [paket-merkezi.md](paket-merkezi.md) | Paket Merkezi uygulaması: dosyadan kurma, kaldırma, katmanlar |
+| [dosyalar.md](dosyalar.md) | Dosyalar uygulaması: dosya işlemleri, çöp kutusu, dosya türleri, kısayollar |
 | [windows.md](windows.md) | Windows programları: Wine katmanı, `ankaros-windows` |
 | [kurulum.md](kurulum.md) | USB'den deneme ve diske kurulum: `ankaros-kurulum.img` |
 | [xwayland.md](xwayland.md) | X11 uygulamaları: Xwayland, xwayland-satellite, ankaros-x11 |

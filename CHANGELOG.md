@@ -19,6 +19,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
   ([docs/kurulum.md](docs/kurulum.md), [karar 0022](docs/kararlar/0022-kurulum-diski.md)).
 - Ev klasörleri veri diskinde: dosyalar ve ayarlar sistem güncellenince silinmiyor. Masaüstü, Belgeler, İndirilenler
   gibi klasörler ilk oturumda oluşturuluyor ([karar 0023](docs/kararlar/0023-ev-klasoru.md)).
+- Dosyalar: dosya yöneticisi. Izgara ve liste görünümü, arama, kopyalama, taşıma, sürükleyip bırakma, yeniden
+  adlandırma ve çöp kutusu. `.deb`, `.rpm`, AppImage, `.exe` ve `.msi` dosyaları çift tıklayınca Paket Merkezi'nde ya da
+  Windows katmanında açılıyor ([docs/dosyalar.md](docs/dosyalar.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Düzeltildi

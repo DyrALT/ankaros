@@ -6,7 +6,12 @@
             "appIds": ["org.ankaros.terminal", "ankaros-terminal"],
             "pinned": true
         },
-        { "name": "Dosyalar", "pinned": true },
+        {
+            "name": "Dosyalar",
+            "command": "ankaros-files",
+            "appIds": ["org.ankaros.files", "ankaros-files"],
+            "pinned": true
+        },
         { "name": "Tarayıcı", "pinned": true },
         {
             "name": "Ayarlar",

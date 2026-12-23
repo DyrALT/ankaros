@@ -13,6 +13,7 @@ HoverButton {
     Layout.fillWidth: true
     Layout.preferredHeight: 34
     radius: Theme.radius.sm
+    opacity: enabled ? 1 : 0.4
 
     RowLayout {
         anchors.fill: parent

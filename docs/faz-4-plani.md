@@ -127,7 +127,7 @@ Eksik bir protokol Qt'de yoksa Qt Wayland Compositor'ın C++ arayüzüyle kendim
 - x86 uygulamalarını ARM'de çalıştırmak (FEX-Emu, box64)
 - Flatpak (ileride ayrı bir katman olarak eklenebilir)
 - Uygulamaların yalıtılması (sandbox)
-- Dosya yöneticisi (`.deb`'e çift tıklama dosya yöneticisi gelince tamamlanır)
+- Dosya yöneticisi (sonradan yapıldı: [dosyalar.md](dosyalar.md))
 
 ## Riskler
 
