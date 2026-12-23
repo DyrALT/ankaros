@@ -39,4 +39,34 @@ std::vector<SharedPath> sharedPaths(const std::string &home, const std::string &
     return paths;
 }
 
+namespace {
+
+// passwd ve group satırının üçüncü alanı: uid ya da gid
+std::string_view accountNumber(std::string_view line)
+{
+    for (int i = 0; i < 2; ++i) {
+        const size_t colon = line.find(':');
+        if (colon == std::string_view::npos)
+            return {};
+        line.remove_prefix(colon + 1);
+    }
+    return line.substr(0, line.find(':'));
+}
+
+} // namespace
+
+std::string withAccount(const std::string &text, const std::string &entry)
+{
+    const std::string_view number = accountNumber(entry);
+    if (number.empty())
+        return text;
+    for (size_t start = 0; start < text.size();) {
+        const size_t end = std::min(text.find('\n', start), text.size());
+        if (accountNumber(std::string_view(text).substr(start, end - start)) == number)
+            return text;
+        start = end + 1;
+    }
+    return entry + "\n" + text;
+}
+
 } // namespace ankaros
