@@ -14,6 +14,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <fstream>
+#include <grp.h>
+#include <iterator>
+#include <pwd.h>
 #include <sched.h>
 #include <string>
 #include <sys/mount.h>
@@ -53,6 +57,36 @@ bool isRegularFile(const std::string &path)
 {
     struct stat info = {};
     return lstat(path.c_str(), &info) == 0 && S_ISREG(info.st_mode);
+}
+
+// Kullanıcının hesabını katmanın /etc/passwd ve /etc/group'unda gösterir: LibreOffice gibi
+// uygulamalar ev klasörünü oradan bulur, hesap yoksa açılmaz. Katmanın dosyaları değişmez, eklenmiş
+// kopyaları katmanın geçici /run'ından üstlerine bağlanır. Olmazsa uygulama yine de çalıştırılır.
+void showAccount(const std::string &root, uid_t uid, gid_t gid)
+{
+    const auto show = [&](const std::string &name, const std::string &entry) {
+        const std::string target = root + "/etc/" + name;
+        if (!isRegularFile(target))
+            return;
+        std::ifstream file(target);
+        const std::string old((std::istreambuf_iterator<char>(file)), {});
+        const std::string text = ankaros::withAccount(old, entry);
+        if (!file || text == old)
+            return;
+        const std::string copy = root + "/run/ankaros-" + name;
+        std::ofstream(copy) << text;
+        if (mount(copy.c_str(), target.c_str(), nullptr, MS_BIND, nullptr) != 0)
+            fail(target.c_str());
+    };
+    if (const passwd *user = getpwuid(uid)) {
+        const char *shell =
+            access((root + "/bin/bash").c_str(), X_OK) == 0 ? "/bin/bash" : "/bin/sh";
+        show("passwd", std::string(user->pw_name) + ":x:" + std::to_string(uid) + ":" +
+                           std::to_string(gid) + ":" + user->pw_gecos + ":" + user->pw_dir + ":" +
+                           shell);
+    }
+    if (const group *entry = getgrgid(gid))
+        show("group", std::string(entry->gr_name) + ":x:" + std::to_string(gid) + ":");
 }
 
 } // namespace
@@ -123,6 +157,9 @@ int main(int argc, char *argv[])
         if (mount(path.source.c_str(), target.c_str(), nullptr, MS_BIND | MS_REC, nullptr) != 0)
             return fail(path.source.c_str());
     }
+
+    if (uid != 0)
+        showAccount(root, uid, gid);
 
     // chroot yerine pivot_root: çekirdek chroot içindeki sürece yeni kullanıcı ad alanı açtırmaz,
     // Chromium ve Electron uygulamaları (VS Code) kendi sandbox'larını bununla kurar ve onsuz

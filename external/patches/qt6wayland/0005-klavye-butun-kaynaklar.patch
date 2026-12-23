@@ -1,0 +1,124 @@
+qtwaylandcompositor: tuşları uygulamanın bütün wl_keyboard'larına gönder
+
+Bir uygulama wl_seat'ten birden çok wl_keyboard isteyebilir, protokole göre tuşlar hepsine gider.
+Qt yalnızca sonuncusuna gönderiyordu. Firefox biri GTK'nın, biri kendisinin olmak üzere iki tane açıyor ve
+tuşları ilkinden (GTK) okuyor: ankaros'ta Firefox'a hiçbir şey yazılamıyordu. İşaretçi (wl_pointer) olayları
+zaten hepsine gidiyor.
+
+diff -ru a/src/compositor/compositor_api/qwaylandkeyboard.cpp b/src/compositor/compositor_api/qwaylandkeyboard.cpp
+--- a/src/compositor/compositor_api/qwaylandkeyboard.cpp
++++ b/src/compositor/compositor_api/qwaylandkeyboard.cpp
+@@ -74,10 +74,9 @@
+     if (surface && surface->isCursorSurface())
+         surface = nullptr;
+     if (focus != surface) {
+-        if (focusResource) {
+-            uint32_t serial = compositor()->nextSerial();
+-            send_leave(focusResource->handle, serial, focus->resource());
+-        }
++        const auto resources = focusResources();
++        for (Resource *res : resources)
++            send_leave(res->handle, compositor()->nextSerial(), focus->resource());
+         focusDestroyListener.reset();
+         if (surface)
+             focusDestroyListener.listenForDestruction(surface->resource());
+@@ -85,8 +84,11 @@
+ 
+     Resource *resource = surface ? resourceMap().value(surface->waylandClient()) : 0;
+ 
+-    if (resource && (focus != surface || focusResource != resource))
+-        sendEnter(surface, resource);
++    if (resource && (focus != surface || focusResource != resource)) {
++        const auto resources = resourceMap().values(surface->waylandClient());
++        for (Resource *res : resources)
++            sendEnter(surface, res);
++    }
+ 
+     focusResource = resource;
+     focus = surface;
+@@ -117,8 +119,9 @@
+ 
+ void QWaylandKeyboardPrivate::keyboard_destroy_resource(wl_keyboard::Resource *resource)
+ {
++    // Kapanan kaynak haritadan çıkarılmıştır: uygulamanın kalan klavyelerinden biri, yoksa boş
+     if (focusResource == resource)
+-        focusResource = nullptr;
++        focusResource = resourceMap().value(resource->client());
+ }
+ 
+ void QWaylandKeyboardPrivate::keyboard_release(wl_keyboard::Resource *resource)
+@@ -142,8 +145,9 @@
+     uint32_t time = compositor()->currentTimeMsecs();
+     uint32_t serial = compositor()->nextSerial();
+     uint key = toWaylandKey(code);
+-    if (focusResource)
+-        send_key(focusResource->handle, serial, time, key, state);
++    const auto resources = focusResources();
++    for (Resource *res : resources)
++        send_key(res->handle, serial, time, key, state);
+ }
+ 
+ #if QT_CONFIG(xkbcommon)
+@@ -213,8 +217,10 @@
+     this->group = group;
+ 
+     if (focusResource) {
+-        send_modifiers(focusResource->handle, compositor()->nextSerial(), modsDepressed,
+-                       modsLatched, modsLocked, group);
++        const auto resources = focusResources();
++        for (Resource *res : resources)
++            send_modifiers(res->handle, compositor()->nextSerial(), modsDepressed,
++                           modsLatched, modsLocked, group);
+ 
+         Qt::KeyboardModifiers currentState = Qt::NoModifier;
+         if (xkb_state_mod_index_is_active(xkbState(), shiftIndex, XKB_STATE_MODS_EFFECTIVE) == 1)
+@@ -253,8 +259,9 @@
+     }
+ 
+     xkb_state_update_mask(xkbState(), 0, modsLatched, modsLocked, 0, 0, 0);
+-    if (focusResource)
+-        send_modifiers(focusResource->handle,
++    const auto resources = focusResources();
++    for (Resource *res : resources)
++        send_modifiers(res->handle,
+                        compositor()->nextSerial(),
+                        modsDepressed,
+                        modsLatched,
+@@ -488,8 +495,8 @@
+ void QWaylandKeyboard::sendKeyModifiers(QWaylandClient *client, uint32_t serial)
+ {
+     Q_D(QWaylandKeyboard);
+-    QtWaylandServer::wl_keyboard::Resource *resource = d->resourceMap().value(client->client());
+-    if (resource)
++    const auto resources = d->resourceMap().values(client->client());
++    for (QtWaylandServer::wl_keyboard::Resource *resource : resources)
+         d->send_modifiers(resource->handle, serial, d->modsDepressed, d->modsLatched, d->modsLocked, d->group);
+ }
+ 
+@@ -533,8 +540,9 @@
+             if (ke->modifiers() & Qt::AltModifier)
+                 mods |= 1 << altIndex;
+             qCDebug(qLcWaylandCompositor) << "Keyboard modifier state mismatch detected for event" << ke << "state:" << currentModifierState << "repaired:" << Qt::hex << mods;
+-            send_modifiers(focusResource->handle, compositor()->nextSerial(), mods,
+-                    0, 0, group);
++            const auto resources = focusResources();
++            for (Resource *res : resources)
++                send_modifiers(res->handle, compositor()->nextSerial(), mods, 0, 0, group);
+             currentModifierState = ke->modifiers();
+         }
+     }
+diff -ru a/src/compositor/compositor_api/qwaylandkeyboard_p.h b/src/compositor/compositor_api/qwaylandkeyboard_p.h
+--- a/src/compositor/compositor_api/qwaylandkeyboard_p.h
++++ b/src/compositor/compositor_api/qwaylandkeyboard_p.h
+@@ -88,6 +88,11 @@
+ 
+     QWaylandSurface *focus = nullptr;
+     Resource *focusResource = nullptr;
++    // Odaktaki uygulamanın bütün wl_keyboard'ları (ankaros)
++    QList<Resource *> focusResources()
++    {
++        return focusResource ? resourceMap().values(focusResource->client()) : QList<Resource *>();
++    }
+     QWaylandDestroyListener focusDestroyListener;
+ 
+     QList<uint32_t> keys;

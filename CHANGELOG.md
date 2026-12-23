@@ -37,6 +37,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- Firefox'a klavyeyle hiçbir şey yazılamıyordu: compositor tuşları uygulamanın yalnızca bir klavye bağlantısına
+  gönderiyordu.
+- LibreOffice "Kullanıcı kurulumu tamamlanamadı" diyerek açılmıyordu: katmanda kullanıcının hesabı artık görünüyor.
 - Windows programları Retina ekranda (ölçek 2) yarı boyutta açılıyordu: ekran ölçeği artık Wine'a DPI olarak
   bildiriliyor.
 - Kablolu kartın adı `eth0` değilse (gerçek bilgisayarların çoğunda) ağ açılmıyordu, artık kart kendiliğinden bulunuyor.

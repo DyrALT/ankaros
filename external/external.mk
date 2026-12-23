@@ -4,6 +4,8 @@ include $(sort $(wildcard $(BR2_EXTERNAL_ANKAROS_PATH)/package/*/*.mk))
 # gelen kayıt CMake'e sysroot'un /usr/include'unu yanlış tanıtabiliyor, qtsvg de onu zlib için
 # -isystem ile ekleyince <cstdlib> stdlib.h'yi bulamıyor. -I ile eklenen sistem klasörünü gcc yok sayar.
 QT6SVG_CONF_OPTS += -DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON
+# qtwayland de aynı hatayı veriyor, ama yalnızca sonradan yeniden derlenince (ör. yeni bir yama).
+QT6WAYLAND_CONF_OPTS += -DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON
 
 # Buildroot'ta seçeneği olmayan ya da seçeneği eksik kalan Wi-Fi firmware'leri: Qualcomm WCN6855 ve QCA6390
 # (ath11k), Intel AX201/AX211 (12. nesil ve sonrası anakartlar), BE201 (Wi-Fi 7) ve eski kartlar, MediaTek

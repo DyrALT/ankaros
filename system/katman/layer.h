@@ -32,4 +32,9 @@ struct SharedPath
 // /run katmanda boş birer tmpfs olarak açılır, bu klasörlerin altındaki yerler orada oluşturulur.
 std::vector<SharedPath> sharedPaths(const std::string &home, const std::string &runtimeDir);
 
+// Katmanın /etc/passwd ya da /etc/group içeriğine entry satırını ekler. Bu numara (üçüncü alan)
+// orada zaten varsa metin değişmez. Satır başa konur: katmanda aynı adlı başka bir hesap varsa
+// ankaros'unki bulunur.
+std::string withAccount(const std::string &text, const std::string &entry);
+
 } // namespace ankaros

@@ -33,9 +33,22 @@ static void sharesPaths()
     CHECK_EQ(sharedPaths("/root", "/var/run").size(), 7u);
 }
 
+static void addsAccount()
+{
+    const std::string passwd = "root:x:0:0:root:/root:/bin/bash\nnobody:x:65534:65534::/:/bin/sh\n";
+    const std::string entry = "ankaros:x:1000:1000:ankaros:/home/ankaros:/bin/bash";
+    CHECK_EQ(withAccount(passwd, entry), entry + "\n" + passwd);
+    CHECK_EQ(withAccount(entry + "\n" + passwd, entry), entry + "\n" + passwd);
+    // Numara başka bir alanda geçiyorsa hesap var sayılmaz
+    CHECK_EQ(withAccount("a:x:5:1000::/:/bin/sh", entry), entry + "\na:x:5:1000::/:/bin/sh");
+    CHECK_EQ(withAccount("", "ankaros:x:1000:"), "ankaros:x:1000:\n");
+    CHECK_EQ(withAccount(passwd, "bozuk"), passwd);
+}
+
 int main()
 {
     validatesLayerNames();
     sharesPaths();
+    addsAccount();
     return check::result("katman_test");
 }

@@ -138,6 +138,8 @@ katmanlara sonradan eklenen ayarlar da böyle gelir:
 - Katmanda `/run` ve `/home` boş birer tmpfs'tir. ankaros'tan paylaşılanlar (`layer.h`, `sharedPaths`):
   - `/dev`, `/proc`, `/sys`, `/tmp`
   - `/etc/resolv.conf` (ad çözümü)
+  - kullanıcının hesabı: katmanın `/etc/passwd` ve `/etc/group`'una eklenmiş görünür (LibreOffice ev klasörünü oradan
+    bulur), katmanın dosyaları değişmez
   - ankaros'un yazı tipleri (`/run/ankaros/yazi-tipleri`)
   - kullanıcının ev klasörü ve `XDG_RUNTIME_DIR` (Wayland soketi)
   - `/tmp`'deki X soketi de böylece katmana geçer, X11 uygulamaları `DISPLAY=:0` ile bağlanır
@@ -154,6 +156,8 @@ katmanlara sonradan eklenen ayarlar da böyle gelir:
 | VS Code 1.151.1 (arm64 `.rpm`, 2026-12-22, QEMU) | Fedora katmanına `ank kur` ve Paket Merkezi ile kuruluyor, açılıyor. |
 | KeePassXC 2.8.0 (arm64 AppImage, Qt, 2026-12-22, QEMU) | Kuruluyor, açılıyor. Kendi `.desktop` dosyasını `~/.local/share/applications`'a yazıyor, ankaros onu kullanmıyor. |
 | Obsidian 1.15.1 (arm64 AppImage, Electron, 2026-12-22, QEMU) | Paket Merkezi'nden kuruluyor, açılıyor. |
+| Firefox ESR 153 (Debian deposu, 2026-12-24, QEMU) | Katmanda `apt` ile kuruldu. Türkçe açılıyor, adres çubuğuna yazılıyor, siteler açılıyor. Bellek (sistemin tamamı): yaklaşık 950 MB. Çince ve Japonca harfler kutu görünüyor (yazı tipi yok). |
+| LibreOffice 26.8 Writer ve Calc (Debian deposu, 2026-12-24, QEMU) | Katmanda `apt` ile kuruldu. Türkçe açılıyor, Writer bir metin dosyasını açıyor. Belge düzenleme ve kaydetme denenmedi. |
 | foot (Debian 1.21, Fedora 1.28, 2026-12-22, QEMU) | İki katmana birlikte kuruluyor, ayrı ayrı kaldırılıyor. |
 
 Oturum `XDG_SESSION_TYPE=wayland` verdiği için Electron uygulamaları Wayland'i seçer. XWayland istenirse
