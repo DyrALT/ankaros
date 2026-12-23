@@ -22,6 +22,7 @@
 //   --quick-settings     hızlı ayarları açık göster
 //   --context-menu       masaüstünün sağ tık menüsünü açık göster
 //   --first-run          ilk açılıştaki uygulama seçimini göster
+//   --usb                USB bellek takılmış gibi göster
 //   --login              giriş ekranını göster (compositor --login gibi). Şifre: ankaros
 //   --lock               masaüstünü kilitli olarak başla. Şifre: ankaros
 //   --error              giriş ya da kilit ekranını "Şifre yanlış" durumunda göster
@@ -85,6 +86,7 @@ Window {
         audio: Audio
         store: StoreCatalog
         packages: Packages
+        disks: Disks
         firstRunWanted: window.args.includes("--first-run")
         locked: window.args.includes("--lock")
         startMenuOpen: window.args.includes("--launcher")

@@ -16,10 +16,8 @@
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
-#include <grp.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
-#include <pwd.h>
 #include <sys/epoll.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
@@ -35,26 +33,6 @@ constexpr const char *configPath = "/etc/ankaros/network.conf";
 constexpr double refreshDelay = 0.3; // ardışık netlink olaylarını tek güncellemede topla
 constexpr double periodicRefresh =
     5.0; // resolv.conf gibi netlink'in bildirmediği değişiklikler için
-
-// Kullanıcı netdev grubunda mı (ağ ayarını değiştirme yetkisi)
-bool inNetdevGroup(uid_t uid)
-{
-    if (uid == 0)
-        return true;
-    const passwd *user = getpwuid(uid);
-    const group *netdev = getgrnam("netdev");
-    if (!user || !netdev)
-        return false;
-    gid_t groups[64];
-    int count = 64;
-    if (getgrouplist(user->pw_name, user->pw_gid, groups, &count) < 0)
-        return false;
-    for (int i = 0; i < count; ++i) {
-        if (groups[i] == netdev->gr_gid)
-            return true;
-    }
-    return false;
-}
 
 // Bilgisayardaki ağ kartları. Kablolu kartın adı bilgisayara göre değişir (eth0, enp3s0).
 struct Cards
@@ -313,7 +291,7 @@ int main()
                 reply.error = "bilinmeyen komut: " + name;
                 return reply;
             }
-            if (!inNetdevGroup(uid)) {
+            if (!userInGroup(uid, "netdev")) {
                 reply.error = "Ağ ayarını değiştirme yetkiniz yok";
                 return reply;
             }

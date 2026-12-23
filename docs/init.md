@@ -62,6 +62,7 @@ Repodaki servisler:
 | `veri` | `system/services/`, `system/scripts/veri-diski` | Veri diskini `/var/lib/ankaros`'a bağlar, yeni ve boşsa biçimlendirir ([karar 0017](kararlar/0017-veri-diski.md)) |
 | `udev` | `system/services/` | Aygıt yöneticisi |
 | `ankaros-network` | `system/services/` | Kablolu ağ: DHCP ya da statik IP ([ag.md](ag.md)) |
+| `ankaros-disks` | `system/services/` | USB bellekler ve SD kartlar ([dosyalar.md](dosyalar.md)) |
 | `getty` | `system/services/` | Seri konsolda giriş istemi |
 | `ankaros-session` | `system/services/` | Oturum yöneticisi: giriş ekranı ya da masaüstü ([oturum.md](oturum.md)) |
 

@@ -13,6 +13,7 @@
 // Mac'te modüller statik kütüphanedir, eklentileri elle kaydedilir.
 Q_IMPORT_QML_PLUGIN(Ankaros_UIPlugin)
 Q_IMPORT_QML_PLUGIN(Ankaros_SystemPlugin)
+Q_IMPORT_QML_PLUGIN(Ankaros_FilesPlugin)
 #endif
 
 int main(int argc, char *argv[])

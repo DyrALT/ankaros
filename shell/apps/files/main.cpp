@@ -5,8 +5,8 @@
 //   ankaros-files --trash         çöp kutusuyla
 //   ankaros-files --screenshot d  açılıştan kısa süre sonra pencerenin görüntüsünü kaydedip çıkar
 //   (CI).
-//   --view grid|list ile görünüm, --show menu|details|conflict ile menü ya da iletişim penceresi
-//   seçilir
+//   --view grid|list ile görünüm, --show menu|details|conflict|openwith|missing|password ile menü
+//   ya da iletişim penceresi seçilir
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -16,6 +16,7 @@
 #ifdef ANKAROS_SHELL_STATIC
 // Mac'te modüller statik kütüphanedir, eklentileri elle kaydedilir.
 Q_IMPORT_QML_PLUGIN(Ankaros_UIPlugin)
+Q_IMPORT_QML_PLUGIN(Ankaros_SystemPlugin)
 Q_IMPORT_QML_PLUGIN(Ankaros_FilesPlugin)
 #endif
 

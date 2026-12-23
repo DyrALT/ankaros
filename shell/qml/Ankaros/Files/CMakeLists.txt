@@ -22,7 +22,10 @@ qt_add_qml_module(ankaros_filelib
         JobCard.qml
         MessageDialog.qml
         NameField.qml
+        OpenDialogs.qml
     SOURCES
+        archives.h
+        archives.cpp
         filemanager.h
         filemanager.cpp
         fileoperations.h
@@ -44,5 +47,5 @@ qt_add_qml_module(ankaros_filelib
         icons/video.svg
 )
 
-target_link_libraries(ankaros_filelib PRIVATE Qt6::Quick)
+target_link_libraries(ankaros_filelib PRIVATE Qt6::Quick LibArchive::LibArchive)
 ankaros_install_qml_module(ankaros_filelib Ankaros/Files)

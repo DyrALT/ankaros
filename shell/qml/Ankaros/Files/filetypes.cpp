@@ -1,6 +1,7 @@
 #include "filetypes.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QHash>
 #include <QJsonArray>
@@ -10,7 +11,9 @@
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QProcess>
+#include <QSaveFile>
 
+#include <algorithm>
 #include <cmath>
 
 namespace filetypes {
@@ -76,17 +79,11 @@ QString kindOf(const QFileInfo &file)
     return QStringLiteral("unknown");
 }
 
-struct InstalledApp
-{
-    QString command;
-    QStringList mimeTypes;
-};
-
 // Katmanlara kurulmuş uygulamalar (docs/uygulama-listesi.md). Komutları ve app_id'leri listede,
 // destekledikleri türler katmandaki .desktop dosyalarında.
-QList<InstalledApp> installedApps()
+QList<App> installedApps()
 {
-    QList<InstalledApp> apps;
+    QList<App> apps;
     QFile file(qEnvironmentVariable("ANKAROS_USER_APPS",
                                     QStringLiteral("/var/lib/ankaros/uygulamalar.json")));
     if (!file.open(QIODevice::ReadOnly))
@@ -112,17 +109,122 @@ QList<InstalledApp> installedApps()
                 id = id.mid(prefix.size());
             if (id.isEmpty() || id.contains(u'/'))
                 continue;
+            id += QLatin1String(".desktop");
             QFile desktop(
-                QStringLiteral("%1/%2/usr/share/applications/%3.desktop").arg(layers, layer, id));
+                QStringLiteral("%1/%2/kok/usr/share/applications/%3").arg(layers, layer, id));
             if (!desktop.open(QIODevice::ReadOnly))
                 continue;
             const QStringList types = desktopMimeTypes(desktop.read(1024 * 1024));
             if (!types.isEmpty())
-                apps.append({command, types});
+                apps.append({id, value[QLatin1String("name")].toString(), command, types});
             break;
         }
     }
     return apps;
+}
+
+// Dosyanın türü ve üst türleri (ör. text/x-c++src, text/plain), özelden genele
+QStringList typesOf(const QString &path)
+{
+    const QMimeType type = QMimeDatabase().mimeTypeForFile(QFileInfo(path));
+    QStringList names = {type.name()};
+    names += type.aliases();
+    names += type.allAncestors();
+    names.removeAll(QStringLiteral("application/octet-stream"));
+    // Word belgesi de bir zip'tir ama arşiv yöneticisi onun uygulaması değildir
+    if (type.name() != QLatin1String("application/zip"))
+        names.removeAll(QStringLiteral("application/zip"));
+    return names;
+}
+
+QString mimeAppsPath()
+{
+    const QString config = qEnvironmentVariable("XDG_CONFIG_HOME");
+    return (config.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : config) +
+           QStringLiteral("/mimeapps.list");
+}
+
+QByteArray readMimeApps()
+{
+    QFile file(mimeAppsPath());
+    return file.open(QIODevice::ReadOnly) ? file.read(1024 * 1024) : QByteArray();
+}
+
+constexpr const char *defaultsSection = "[Default Applications]";
+
+QHash<QString, QString> chosenApps()
+{
+    QHash<QString, QString> chosen;
+    bool defaults = false;
+    for (const QByteArray &raw : readMimeApps().split('\n')) {
+        const QByteArray line = raw.trimmed();
+        const qsizetype equals = line.indexOf('=');
+        if (line.startsWith('['))
+            defaults = line == defaultsSection;
+        else if (defaults && equals > 0)
+            chosen.insert(QString::fromUtf8(line.left(equals)).trimmed(),
+                          QString::fromUtf8(line.mid(equals + 1)).section(u';', 0, 0).trimmed());
+    }
+    return chosen;
+}
+
+bool belongsTo(const Category &category, const QString &type)
+{
+    if (category.mimeTypes.contains(type))
+        return true;
+    // Resim, video ve ses türleri çoktur, listede yalnızca yaygın olanları yazar
+    return (category.id == QLatin1String("image") || category.id == QLatin1String("video") ||
+            category.id == QLatin1String("audio")) &&
+           type.startsWith(category.id + u'/');
+}
+
+const Category *categoryOfTypes(const QStringList &types)
+{
+    for (const QString &type : types) {
+        for (const Category &category : categories()) {
+            if (belongsTo(category, type))
+                return &category;
+        }
+    }
+    return nullptr;
+}
+
+QList<App> openersForTypes(const QStringList &types, const Category *category)
+{
+    const QList<App> apps = installedApps();
+    const QHash<QString, QString> chosen = chosenApps();
+    QList<App> result;
+    const auto add = [&result](const App &app) {
+        if (std::none_of(result.cbegin(), result.cend(),
+                         [&](const App &other) { return other.id == app.id; }))
+            result.append(app);
+    };
+    // Türün kendisini açan, üst türünü açandan önce gelir
+    for (const QString &type : types) {
+        for (const App &app : apps) {
+            if (app.id == chosen.value(type))
+                add(app);
+        }
+        for (const QString &id : category ? category->preferred : QStringList()) {
+            for (const App &app : apps) {
+                if (app.id == id && app.mimeTypes.contains(type))
+                    add(app);
+            }
+        }
+        for (const App &app : apps) {
+            if (app.mimeTypes.contains(type))
+                add(app);
+        }
+    }
+    return result;
+}
+
+bool writeDefault(const QStringList &types, const QString &appId)
+{
+    QDir().mkpath(QFileInfo(mimeAppsPath()).absolutePath());
+    QSaveFile file(mimeAppsPath());
+    const QByteArray list = withDefaultApp(readMimeApps(), types, appId);
+    return file.open(QIODevice::WriteOnly) && file.write(list) == list.size() && file.commit();
 }
 
 } // namespace
@@ -257,31 +359,136 @@ QStringList desktopMimeTypes(const QByteArray &desktopFile)
     return {};
 }
 
+const QList<Category> &categories()
+{
+    static const auto list = [](const char *text) {
+        return QString::fromLatin1(text).split(u' ', Qt::SkipEmptyParts);
+    };
+    static const QList<Category> all = {
+        {QStringLiteral("web"), tr("Web"),
+         list("text/html application/xhtml+xml x-scheme-handler/http x-scheme-handler/https"),
+         list("firefox-esr.desktop chromium.desktop"), list("firefox chromium")},
+        {QStringLiteral("pdf"), tr("PDF"), list("application/pdf"),
+         list("org.gnome.Papers.desktop"), list("papers firefox")},
+        {QStringLiteral("document"), tr("Belge"),
+         list("application/vnd.openxmlformats-officedocument.wordprocessingml.document "
+              "application/msword application/vnd.oasis.opendocument.text application/rtf"),
+         list("libreoffice-writer.desktop"), list("libreoffice")},
+        {QStringLiteral("sheet"), tr("Tablo"),
+         list("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet "
+              "application/vnd.ms-excel application/vnd.oasis.opendocument.spreadsheet text/csv"),
+         list("libreoffice-calc.desktop"), list("libreoffice")},
+        {QStringLiteral("slides"), tr("Sunum"),
+         list("application/vnd.openxmlformats-officedocument.presentationml.presentation "
+              "application/vnd.ms-powerpoint application/vnd.oasis.opendocument.presentation"),
+         list("libreoffice-impress.desktop"), list("libreoffice")},
+        {QStringLiteral("text"), tr("Metin"), list("text/plain text/markdown"),
+         list("org.gnome.TextEditor.desktop"), list("gnome-text-editor")},
+        {QStringLiteral("image"), tr("Resim"),
+         list("image/jpeg image/png image/gif image/webp image/bmp image/tiff image/svg+xml "
+              "image/avif image/heif"),
+         list("org.gnome.Loupe.desktop"), list("loupe gimp")},
+        {QStringLiteral("video"), tr("Video"),
+         list("video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo video/mpeg "
+              "video/ogg"),
+         list("vlc.desktop"), list("vlc")},
+        {QStringLiteral("audio"), tr("Müzik"),
+         list("audio/mpeg audio/flac audio/ogg audio/mp4 audio/x-wav audio/aac audio/x-opus+ogg "
+              "audio/x-vorbis+ogg"),
+         list("vlc.desktop"), list("vlc")},
+    };
+    return all;
+}
+
+const Category *categoryOf(const QString &path)
+{
+    return categoryOfTypes(typesOf(path));
+}
+
+QList<App> openers(const QString &path)
+{
+    const QStringList types = typesOf(path);
+    return openersForTypes(types, categoryOfTypes(types));
+}
+
+QList<App> openersFor(const Category &category)
+{
+    return openersForTypes({category.mimeTypes.first()}, &category);
+}
+
+bool hasChosenOpener(const QString &path)
+{
+    const QString id = chosenApps().value(typesOf(path).value(0));
+    const QList<App> apps = installedApps();
+    return !id.isEmpty() &&
+           std::any_of(apps.cbegin(), apps.cend(), [&id](const App &app) { return app.id == id; });
+}
+
+bool setDefaultOpener(const QString &path, const QString &appId)
+{
+    return writeDefault({typesOf(path).value(0)}, appId);
+}
+
+bool setDefaultOpener(const Category &category, const QString &appId)
+{
+    return writeDefault(category.mimeTypes, appId);
+}
+
+QByteArray withDefaultApp(const QByteArray &list, const QStringList &mimeTypes,
+                          const QString &appId)
+{
+    QByteArray entries;
+    for (const QString &type : mimeTypes)
+        entries += type.toUtf8() + '=' + appId.toUtf8() + '\n';
+    QByteArray result;
+    bool defaults = false;
+    bool written = false;
+    for (const QByteArray &line : list.split('\n')) {
+        const QByteArray text = line.trimmed();
+        if (text.startsWith('[')) {
+            defaults = text == defaultsSection;
+            result += line + '\n';
+            if (defaults && !written) {
+                result += entries;
+                written = true;
+            }
+            continue;
+        }
+        const QString type = QString::fromUtf8(text.left(text.indexOf('='))).trimmed();
+        if (!defaults || !text.contains('=') || !mimeTypes.contains(type))
+            result += line + '\n';
+    }
+    // split, sondaki satır sonundan sonra boş bir satır daha verir
+    result.chop(1);
+    if (!written) {
+        if (!result.isEmpty() && !result.endsWith('\n'))
+            result += '\n';
+        result += QByteArray(defaultsSection) + '\n' + entries;
+    }
+    return result;
+}
+
+bool isInstaller(const QFileInfo &file)
+{
+    return !file.isDir() && isPackage(suffixOf(file));
+}
+
+QStringList openCommand(const App &app, const QString &path)
+{
+    return QProcess::splitCommand(app.command) + QStringList{path};
+}
+
 QStringList openCommand(const QString &path)
 {
-    const QFileInfo file(path);
-    const QString suffix = suffixOf(file);
+    const QString suffix = suffixOf(QFileInfo(path));
     if (isWindowsProgram(suffix) &&
         QFile::exists(QStringLiteral("/var/lib/ankaros/katmanlar/windows/surum")))
         return {QStringLiteral("ankaros-windows"), path};
     // Kurulum onay ve şifre ister. Windows katmanı yoksa Paket Merkezi önce onu kurar.
     if (isPackage(suffix))
         return {QStringLiteral("ankaros-packages"), QStringLiteral("--open"), path};
-
-    const QMimeType type = QMimeDatabase().mimeTypeForFile(file);
-    // Önce türün kendisi, sonra üst türleri (ör. text/x-c++src, text/plain)
-    QStringList names = {type.name()};
-    names += type.aliases();
-    names += type.allAncestors();
-    names.removeAll(QStringLiteral("application/octet-stream"));
-    const QList<InstalledApp> apps = installedApps();
-    for (const QString &name : std::as_const(names)) {
-        for (const InstalledApp &app : apps) {
-            if (app.mimeTypes.contains(name))
-                return QProcess::splitCommand(app.command) + QStringList{path};
-        }
-    }
-    return {};
+    const QList<App> apps = openers(path);
+    return apps.isEmpty() ? QStringList() : openCommand(apps.first(), path);
 }
 
 } // namespace filetypes

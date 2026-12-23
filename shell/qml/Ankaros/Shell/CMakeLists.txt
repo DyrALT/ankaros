@@ -12,6 +12,7 @@ qt_add_qml_module(ankaros_shell
         Desktop.qml
         DesktopFiles.qml
         DesktopMenu.qml
+        DiskCards.qml
         TaskBar.qml
         TaskItem.qml
         Clock.qml

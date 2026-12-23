@@ -209,6 +209,7 @@ AnkarosCompositor {
                 audio: Audio
                 packages: Session.greeter ? null : Packages
                 store: Session.greeter ? null : StoreCatalog
+                disks: Session.greeter ? null : Disks
                 visible: !Session.greeter
                 filesVisible: !Session.greeter
                 windowAt: position => compositor.windowAt(position)

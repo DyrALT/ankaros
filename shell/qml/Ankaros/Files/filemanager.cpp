@@ -1,5 +1,6 @@
 #include "filemanager.h"
 
+#include "archives.h"
 #include "fileoperations.h"
 #include "filetypes.h"
 
@@ -19,6 +20,8 @@ namespace {
 // Bundan kısa süren işlerin ilerlemesi gösterilmez
 constexpr int quietTime = 400;
 constexpr int progressInterval = 100;
+// Belleklerin bağlandığı klasör (system/disks)
+const QString mediaFolder = QStringLiteral("/run/media");
 const QString copiedFiles = QStringLiteral("x-special/gnome-copied-files");
 
 QString parentOf(const QString &path)
@@ -44,6 +47,15 @@ QString userFolder(const QByteArray &key, const QString &fallback)
         }
     }
     return QDir::homePath() + u'/' + fallback;
+}
+
+QVariantList appList(const QList<filetypes::App> &apps)
+{
+    QVariantList list;
+    for (const filetypes::App &app : apps)
+        list.append(
+            QVariantMap{{QStringLiteral("id"), app.id}, {QStringLiteral("name"), app.name}});
+    return list;
 }
 
 } // namespace
@@ -110,6 +122,11 @@ QVariantList FileManager::breadcrumbs(const QString &path) const
             prepend(tr("Ev"), current);
             break;
         }
+        // Takılı bellek kendi adıyla başlar, bağlandığı klasör gösterilmez
+        if (parentOf(current) == mediaFolder) {
+            prepend(QFileInfo(current).fileName(), current);
+            break;
+        }
         if (current == QLatin1String("/") || current.isEmpty()) {
             prepend(tr("Bilgisayar"), QStringLiteral("/"));
             break;
@@ -133,6 +150,8 @@ QVariantMap FileManager::details(const QString &path) const
     QString location = folder;
     if (location == home() || location.startsWith(home() + u'/'))
         location = tr("Ev") + location.mid(home().size());
+    else if (location.startsWith(mediaFolder + u'/'))
+        location = location.mid(mediaFolder.size() + 1);
     return {{QStringLiteral("path"), path},
             {QStringLiteral("name"), file.fileName()},
             {QStringLiteral("icon"), filetypes::icon(file)},
@@ -318,6 +337,12 @@ QString FileManager::title(const Job &job)
         return tr("%1 öğe geri yükleniyor").arg(count);
     case Kind::Delete:
         return tr("%1 öğe siliniyor").arg(count);
+    case Kind::Extract:
+        return tr("%1 çıkarılıyor").arg(QFileInfo(job.items.first().source).fileName());
+    case Kind::Compress:
+        return count == 1
+                   ? tr("%1 sıkıştırılıyor").arg(QFileInfo(job.items.first().source).fileName())
+                   : tr("%1 öğe sıkıştırılıyor").arg(count);
     }
     return {};
 }
@@ -385,6 +410,13 @@ void FileManager::run(const Job &job)
         }
     }
 
+    if (job.kind == Kind::Extract || job.kind == Kind::Compress) {
+        QStringList sources;
+        for (const Item &item : job.items)
+            sources.append(item.source);
+        total = totalSize(sources, &m_cancelled);
+    }
+
     Context context;
     context.cancelled = &m_cancelled;
     context.advanced = [&](qint64 bytes) {
@@ -395,7 +427,18 @@ void FileManager::run(const Job &job)
     QStringList results;
     QStringList errors;
     int index = 0;
-    for (const Item &item : job.items) {
+    if (job.kind == Kind::Compress) {
+        QStringList sources;
+        for (const Item &item : job.items)
+            sources.append(item.source);
+        const archives::Result zip =
+            archives::compress(sources, parentOf(sources.first()), context);
+        if (zip.error.isEmpty())
+            results.append(zip.path);
+        else if (!m_cancelled)
+            errors.append(zip.error);
+    }
+    for (const Item &item : job.kind == Kind::Compress ? QList<Item>() : job.items) {
         if (m_cancelled)
             break;
         if (total == 0)
@@ -438,6 +481,23 @@ void FileManager::run(const Job &job)
             error = isInside(item.source, trashFolder()) ? removeFromTrash(item.source)
                                                          : remove(item.source);
             break;
+        case Kind::Extract: {
+            const archives::Result extracted =
+                archives::extract(item.source, parentOf(item.source), job.password, context);
+            result = extracted.path;
+            if (extracted.locked)
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, path = item.source, wrong = !job.password.isEmpty()] {
+                        emit passwordNeeded(path, wrong);
+                    },
+                    Qt::QueuedConnection);
+            else
+                error = extracted.error;
+            break;
+        }
+        case Kind::Compress:
+            break; // yukarıda, hepsi tek dosyaya
         }
         if (error.isEmpty() && !result.isEmpty())
             results.append(result);
@@ -512,11 +572,103 @@ QStringList FileManager::openCommand(const QString &path)
         emit failed(tr("Dosya artık yerinde değil."));
         return {};
     }
+    if (isArchive(path) && !filetypes::hasChosenOpener(path)) {
+        extract(path);
+        return {};
+    }
     const QStringList command = filetypes::openCommand(path);
     if (command.isEmpty())
-        emit failed(
-            tr("“%1” dosyasını açacak bir uygulama kurulu değil.").arg(QFileInfo(path).fileName()));
+        emit openerMissing(path);
     return command;
+}
+
+QVariantList FileManager::openers(const QString &path) const
+{
+    return appList(filetypes::openers(path));
+}
+
+QStringList FileManager::openWith(const QString &path, const QString &appId, bool remember)
+{
+    if (remember && !filetypes::setDefaultOpener(path, appId))
+        emit failed(tr("Seçim kaydedilemedi."));
+    for (const filetypes::App &app : filetypes::openers(path)) {
+        if (app.id == appId)
+            return filetypes::openCommand(app, path);
+    }
+    return {};
+}
+
+QStringList FileManager::suggestedApps(const QString &path) const
+{
+    const filetypes::Category *category = filetypes::categoryOf(path);
+    if (category)
+        return category->store;
+    return isArchive(path) ? QStringList{QStringLiteral("file-roller")} : QStringList();
+}
+
+QString FileManager::storeQuery(const QString &path) const
+{
+    const filetypes::Category *category = filetypes::categoryOf(path);
+    return category ? category->label : QFileInfo(path).suffix().toLower();
+}
+
+QString FileManager::typeName(const QString &path) const
+{
+    const QString suffix = QFileInfo(path).suffix().toUpper();
+    return suffix.isEmpty() ? tr("Bu tür") : suffix;
+}
+
+bool FileManager::canOpenWith(const QString &path) const
+{
+    const QFileInfo file(path);
+    return !file.isDir() && !filetypes::isInstaller(file);
+}
+
+QVariantList FileManager::openerCategories() const
+{
+    QVariantList list;
+    for (const filetypes::Category &category : filetypes::categories())
+        list.append(
+            QVariantMap{{QStringLiteral("id"), category.id},
+                        {QStringLiteral("label"), category.label},
+                        {QStringLiteral("apps"), appList(filetypes::openersFor(category))}});
+    return list;
+}
+
+void FileManager::setDefaultOpener(const QString &categoryId, const QString &appId)
+{
+    for (const filetypes::Category &category : filetypes::categories()) {
+        if (category.id == categoryId && !filetypes::setDefaultOpener(category, appId))
+            emit failed(tr("Seçim kaydedilemedi."));
+    }
+}
+
+bool FileManager::isOnDisk(const QString &path) const
+{
+    return path.startsWith(mediaFolder + u'/');
+}
+
+bool FileManager::isDiskRoot(const QString &path) const
+{
+    return parentOf(path) == mediaFolder;
+}
+
+bool FileManager::isArchive(const QString &path) const
+{
+    return archives::isArchive(QFileInfo(path));
+}
+
+void FileManager::extract(const QString &path, const QString &password)
+{
+    enqueue({Kind::Extract, {{path, {}, false}}, password});
+}
+
+void FileManager::compress(const QStringList &paths)
+{
+    Job job = {Kind::Compress, {}};
+    for (const QString &path : paths)
+        job.items.append({path, {}, false});
+    enqueue(job);
 }
 
 void FileManager::start(const QStringList &command)

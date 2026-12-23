@@ -20,17 +20,17 @@ static void sharesPaths()
 {
     // Root (apt): yalnızca aygıtlar, /proc, /sys, /tmp ve ad çözümü
     const auto system = sharedPaths("", "");
-    CHECK_EQ(system.size(), 7u);
+    CHECK_EQ(system.size(), 8u);
     CHECK(system[4].file);
 
     // Kullanıcı: ev klasörü ve Wayland soketinin klasörü de
     const auto user = sharedPaths("/home/ankaros", "/run/user/1000");
-    CHECK_EQ(user.size(), 9u);
-    CHECK_EQ(user[7].target, "/home/ankaros");
-    CHECK_EQ(user[8].target, "/run/user/1000");
+    CHECK_EQ(user.size(), 10u);
+    CHECK_EQ(user[8].target, "/home/ankaros");
+    CHECK_EQ(user[9].target, "/run/user/1000");
 
     // Katmanın tmpfs'leri dışındaki yerlere bağlanmaz
-    CHECK_EQ(sharedPaths("/root", "/var/run").size(), 7u);
+    CHECK_EQ(sharedPaths("/root", "/var/run").size(), 8u);
 }
 
 static void addsAccount()

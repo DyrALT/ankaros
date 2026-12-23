@@ -23,6 +23,7 @@ Rectangle {
         { id: "network", label: qsTr("Ağ"), ready: true },
         { id: "user", label: qsTr("Kullanıcı"), ready: true },
         { id: "keyboard", label: qsTr("Klavye ve dil"), ready: true },
+        { id: "defaults", label: qsTr("Varsayılan uygulamalar"), ready: true },
         { id: "about", label: qsTr("Hakkında"), ready: true }
     ]
 
@@ -90,6 +91,7 @@ Rectangle {
                     network: networkPage,
                     user: userPage,
                     keyboard: keyboardPage,
+                    defaults: defaultsPage,
                     about: aboutPage
                 })[root.page] ?? appearancePage
         }
@@ -117,6 +119,12 @@ Rectangle {
         id: keyboardPage
 
         KeyboardSettings {}
+    }
+
+    Component {
+        id: defaultsPage
+
+        DefaultAppsSettings {}
     }
 
     Component {

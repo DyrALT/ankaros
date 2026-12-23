@@ -36,6 +36,8 @@ Item {
     // seçim ekranı gösterilmez.
     property var packages: null
     property var store: null
+    // USB bellekler (Ankaros.System'deki Disks)
+    property var disks: null
     // Seçim ekranı açık mı. Ağ ayarları açılınca bağlantı gelene kadar kapanır.
     readonly property bool firstRunVisible: firstRunWanted && !waitingForNetwork
     property bool firstRunWanted: false
@@ -191,7 +193,7 @@ Item {
     function shellAt(position) {
         if (switcher.visible || root.locked || firstRunVisible || desktopFiles.busy)
             return true;
-        for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu]) {
+        for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu, diskCards]) {
             if (item.visible && item.contains(item.mapFromItem(null, position)))
                 return true;
         }
@@ -225,6 +227,8 @@ Item {
             overlay: fileOverlay
             enabled: !root.locked
             filesVisible: root.filesVisible
+            store: root.store
+            cardInset: diskCards.height > 0 ? diskCards.height + diskCards.spacing : 0
             onMenuRequested: position => root.showContextMenu(position)
             onActivated: root.filesActivated()
             onCommandRequested: command => root.commandRequested(command)
@@ -431,6 +435,17 @@ Item {
         HoverHandler {
             id: taskBarHover
         }
+    }
+
+    DiskCards {
+        id: diskCards
+
+        anchors.right: parent.right
+        anchors.bottom: taskBar.top
+        anchors.margins: Theme.size.taskBarMargin
+        disks: root.disks
+        locked: root.locked
+        onOpenRequested: path => root.commandRequested(["ankaros-files", path])
     }
 
     CalendarPopup {

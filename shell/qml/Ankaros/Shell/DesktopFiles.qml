@@ -13,12 +13,17 @@ FocusScope {
     property bool filesVisible: true
     // Menü ve iletişim pencerelerinin yerleştiği, pencerelerin üstündeki katman
     required property Item overlay
+    // StoreCatalog: açacak uygulaması olmayan dosyalarda önerilenler
+    property var store: null
+    // Sağ alttaki USB kartlarının yüksekliği, ilerleme kartı onların üstünde durur
+    property real cardInset: 0
     // Üstüne dosya sürüklenen klasör
     property string dropFolder
     property string renamingPath
     property string typed
     // Menü ya da iletişim penceresi açık: tıklamalar pencerelere ait değil
     readonly property bool busy: menu.open || detailsDialog.open || conflictDialog.open || messageDialog.open
+                                 || openDialogs.open
     readonly property int margin: 12
     readonly property int perColumn: Math.max(1, Math.floor(grid.height / grid.cellHeight))
 
@@ -81,6 +86,12 @@ FocusScope {
         const paths = files.selectedPaths();
         if (action === "open")
             openSelected();
+        else if (action === "openWith" && paths.length === 1)
+            openDialogs.openWith(paths[0]);
+        else if (action === "extract" && paths.length === 1)
+            FileManager.extract(paths[0]);
+        else if (action === "compress" && paths.length > 0)
+            FileManager.compress(paths);
         else if (action === "cut" || action === "copy")
             FileManager.copyToClipboard(paths, action === "cut");
         else if (action === "paste")
@@ -114,7 +125,9 @@ FocusScope {
         const control = event.modifiers & Qt.ControlModifier;
         const shift = event.modifiers & Qt.ShiftModifier;
         event.accepted = true;
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+        if (menu.open && event.key === Qt.Key_Escape)
+            menu.open = false;
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
             trigger(event.modifiers & Qt.AltModifier ? "details" : "open");
         else if (control && shift && event.key === Qt.Key_N)
             trigger("newFolder");
@@ -278,7 +291,12 @@ FocusScope {
                     row: cell.index
                     onPressed: root.activate()
                     onOpened: root.openSelected()
-                    onMenuRequested: position => menu.show(mapToItem(root.overlay, position))
+                    onMenuRequested: position => {
+                        const paths = files.selectedPaths();
+                        menu.archive = paths.length === 1 && FileManager.isArchive(paths[0]);
+                        menu.canOpenWith = paths.length === 1 && FileManager.canOpenWith(paths[0]);
+                        menu.show(mapToItem(root.overlay, position));
+                    }
                     onDragPrepared: preview.setFiles(files.selectedPaths(), cell.icon)
                     onDragStarted: {
                         preview.position = mapToItem(root.overlay, pressPoint);
@@ -319,7 +337,7 @@ FocusScope {
     JobCard {
         parent: root.overlay
         x: parent.width - width - 12
-        y: root.height - height
+        y: root.height - height - root.cardInset
     }
 
     DragPreview {
@@ -353,6 +371,15 @@ FocusScope {
         id: conflictDialog
 
         parent: root.overlay
+        onOpenChanged: open ? root.activated() : root.forceActiveFocus()
+    }
+
+    OpenDialogs {
+        id: openDialogs
+
+        parent: root.overlay
+        store: root.store
+        onCommandRequested: command => root.commandRequested(command)
         onOpenChanged: open ? root.activated() : root.forceActiveFocus()
     }
 

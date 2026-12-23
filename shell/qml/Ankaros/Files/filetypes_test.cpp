@@ -64,11 +64,18 @@ int main()
 
     const QTemporaryDir temporary;
     const QString root = temporary.path();
-    QDir(root).mkpath(QStringLiteral("katmanlar/debian/usr/share/applications"));
-    const QString apps = root + QStringLiteral("/katmanlar/debian/usr/share/applications/");
+    QDir(root).mkpath(QStringLiteral("katmanlar/debian/kok/usr/share/applications"));
+    const QString apps = root + QStringLiteral("/katmanlar/debian/kok/usr/share/applications/");
     write(apps + QStringLiteral("editor.desktop"), "[Desktop Entry]\nMimeType=text/plain;\n");
     write(apps + QStringLiteral("cpp.desktop"), "[Desktop Entry]\nMimeType=text/x-c++src;\n");
+    write(apps + QStringLiteral("firefox-esr.desktop"),
+          "[Desktop Entry]\nMimeType=text/html;application/pdf;image/png;\n");
+    write(apps + QStringLiteral("org.gnome.Papers.desktop"),
+          "[Desktop Entry]\nMimeType=application/pdf;\n");
     write(root + QStringLiteral("/uygulamalar.json"), R"({"apps": [
+        {"name": "Firefox", "command": "ankaros-katman debian -- firefox-esr", "appIds": ["firefox-esr"]},
+        {"name": "Papers", "command": "ankaros-katman debian -- papers",
+         "appIds": ["papers", "org.gnome.Papers"]},
         {"name": "Editör", "command": "ankaros-katman debian -- editor", "appIds": ["editor"]},
         {"name": "Kod", "command": "ankaros-terminal --app-id terminal.debian.cpp -e ankaros-katman debian -- cpp",
          "appIds": ["terminal.debian.cpp"]},
@@ -82,7 +89,32 @@ int main()
     // Türün kendisini açan uygulama, üst türünü açandan önce gelir
     CHECK(openCommand(write(root + QStringLiteral("/a.cpp"), "int main() {}"))
               .contains(QStringLiteral("cpp")));
-    CHECK(openCommand(write(root + QStringLiteral("/a.png"), "x")).isEmpty());
+    CHECK(openCommand(write(root + QStringLiteral("/a.zip"), "x")).isEmpty());
+
+    // Varsayılan: önce kullanıcının seçtiği, seçmediyse kategorinin uygulaması
+    qputenv("XDG_CONFIG_HOME", (root + QStringLiteral("/ayar")).toLocal8Bit());
+    const QString pdf = write(root + QStringLiteral("/a.pdf"), "%PDF-1.4");
+    CHECK(openers(pdf).size() == 2 && openers(pdf).first().name == QLatin1String("Papers"));
+    CHECK(!hasChosenOpener(pdf));
+    CHECK(setDefaultOpener(pdf, QStringLiteral("firefox-esr.desktop")));
+    CHECK(hasChosenOpener(pdf) && openers(pdf).first().name == QLatin1String("Firefox"));
+    CHECK(openersFor(*categoryOf(pdf)).first().name == QLatin1String("Firefox"));
+    // Seçilen uygulama kaldırıldıysa seçim yok sayılır
+    CHECK(setDefaultOpener(*categoryOf(pdf), QStringLiteral("yok.desktop")));
+    CHECK(!hasChosenOpener(pdf) && openers(pdf).first().name == QLatin1String("Papers"));
+    CHECK(categoryOf(QStringLiteral("/yok/a.heic"))->id == QLatin1String("image"));
+    CHECK(categoryOf(QStringLiteral("/yok/a.docx"))->id == QLatin1String("document"));
+    CHECK(categoryOf(QStringLiteral("/yok/a.bilinmez")) == nullptr);
+
+    const QStringList types = {QStringLiteral("a/b")};
+    const QString app = QStringLiteral("x.desktop");
+    CHECK(withDefaultApp("", types, app) == "[Default Applications]\na/b=x.desktop\n");
+    CHECK(withDefaultApp("[Default Applications]\na/b=y.desktop\nc/d=z.desktop\n\n"
+                         "[Added Associations]\na/b=q.desktop;\n",
+                         types, app) == "[Default Applications]\na/b=x.desktop\nc/d=z.desktop\n\n"
+                                        "[Added Associations]\na/b=q.desktop;\n");
+    CHECK(withDefaultApp("[Added Associations]\na/b=q.desktop;", types, app) ==
+          "[Added Associations]\na/b=q.desktop;\n[Default Applications]\na/b=x.desktop\n");
     CHECK(openCommand(root + QStringLiteral("/a.deb")).value(0) ==
           QLatin1String("ankaros-packages"));
 

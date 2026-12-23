@@ -72,8 +72,35 @@ public:
     Q_INVOKABLE QString newTextFile(const QString &folder);
     Q_INVOKABLE QString rename(const QString &path, const QString &name);
 
-    // Açacak komut, yoksa failed gönderilir ve boş döner. start komutu çalıştırır.
+    // Açacak komut. Arşivse (ve kullanıcı ona uygulama seçmediyse) bulunduğu klasöre çıkarılır,
+    // açacak uygulama yoksa openerMissing gönderilir, ikisinde de boş döner. start komutu
+    // çalıştırır.
     Q_INVOKABLE QStringList openCommand(const QString &path);
+    // Dosyayı açabilen uygulamalar, varsayılan başta: { id, name }
+    Q_INVOKABLE QVariantList openers(const QString &path) const;
+    // Seçilen uygulamanın komutu. remember: tür artık hep bununla açılır.
+    Q_INVOKABLE QStringList openWith(const QString &path, const QString &appId, bool remember);
+    // Bu dosya türü için önerilen mağaza uygulamalarının kimlikleri
+    Q_INVOKABLE QStringList suggestedApps(const QString &path) const;
+    // Mağazada aranacak metin: türün adı, bilinmiyorsa uzantı
+    Q_INVOKABLE QString storeQuery(const QString &path) const;
+    // "%1 dosyalarını hep bununla aç" için: "PDF"
+    Q_INVOKABLE QString typeName(const QString &path) const;
+    // "Birlikte aç" sunulsun mu (klasör, paket ve Windows programlarında hayır)
+    Q_INVOKABLE bool canOpenWith(const QString &path) const;
+    // Ayarlar › Varsayılan uygulamalar: { id, label, apps ({ id, name }, varsayılan başta) }
+    Q_INVOKABLE QVariantList openerCategories() const;
+    Q_INVOKABLE void setDefaultOpener(const QString &categoryId, const QString &appId);
+
+    // Yol bir USB bellekte mi, belleğin kök klasörü mü
+    Q_INVOKABLE bool isOnDisk(const QString &path) const;
+    Q_INVOKABLE bool isDiskRoot(const QString &path) const;
+    Q_INVOKABLE bool isArchive(const QString &path) const;
+    // Arşivi bulunduğu klasöre çıkarır. Şifreliyse passwordNeeded gelir, şifreyle yeniden çağrılır.
+    Q_INVOKABLE void extract(const QString &path, const QString &password = {});
+    // Dosyalardan yanlarına bir zip oluşturur
+    Q_INVOKABLE void compress(const QStringList &paths);
+
     Q_INVOKABLE void start(const QStringList &command);
 
     // Pano. Compositor'da pano farklıdır, orada kendi verisi kullanılır (clipboardData).
@@ -88,6 +115,9 @@ signals:
     void jobChanged();
     void conflictChanged();
     void failed(const QString &message);
+    void openerMissing(const QString &path);
+    // wrong: verilen şifre yanlıştı
+    void passwordNeeded(const QString &path, bool wrong);
     // İş bitti, oluşan dosyalar seçilsin
     void finished(const QStringList &paths);
     void measured(const QString &path, const QString &size);
@@ -105,12 +135,15 @@ private:
         Move,
         Trash,
         Restore,
-        Delete
+        Delete,
+        Extract,
+        Compress
     };
     struct Job
     {
         Kind kind;
         QList<Item> items;
+        QString password = {}; // Extract
     };
 
     void prepareNext();

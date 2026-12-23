@@ -260,6 +260,22 @@ def type_text(path, text):
         send_key(path, KEY_NAMES.get(char, char))
 
 
+def usb_stick(path, image):
+    """Sanal USB belleği takar, image None ise çeker."""
+    if image:
+        steps = [("blockdev-add", {"driver": "raw", "node-name": "bellek",
+                                   "file": {"driver": "file", "filename": image}}),
+                 ("device_add", {"driver": "usb-storage", "id": "usb-bellek", "bus": "usb.0",
+                                 "drive": "bellek", "removable": True})]
+    else:
+        steps = [("device_del", {"id": "usb-bellek"}), ("blockdev-del", {"node-name": "bellek"})]
+    for command, arguments in steps:
+        reply = qmp(path, command, arguments)
+        if "error" in reply:
+            raise RuntimeError(f"USB bellek: {reply['error']}")
+        time.sleep(1)
+
+
 def login_as_root(console, log, password="ankaros"):
     """Giriş isteminde ankaros kullanıcısıyla girer, sudo ile root kabuğu açar (root hesabı kilitlidir)."""
     secret = password.encode() + b"\n"
@@ -287,6 +303,8 @@ def run_actions(actions, qmp_path, console, log, screenshot):
     run KOMUT      seri konsolda (root) komut çalıştır
     waitfor SANİYE METİN  seri konsolda metin görünene kadar (en çok süre kadar) bekle
     link on|off    sanal ağ kablosunu tak ya da çıkar
+    usb on DOSYA   ham disk imajını (.img) USB bellek olarak tak, yazılanlar dosyada kalır
+    usb off        belleği çek
     shot DOSYA     o anki ekranın görüntüsünü kaydet (yol --screenshot'a göre)
     """
     for action in filter(None, (a.strip() for a in actions.split(";"))):
@@ -322,6 +340,8 @@ def run_actions(actions, qmp_path, console, log, screenshot):
             type_text(qmp_path, rest)
         elif name == "link":
             qmp(qmp_path, "set_link", {"name": "nic0", "up": values[0] == "on"})
+        elif name == "usb":
+            usb_stick(qmp_path, os.path.abspath(values[1]) if values[0] == "on" else None)
         elif name == "run":
             console.sendall(f"{rest}\n".encode())
         elif name == "shot":
@@ -399,6 +419,8 @@ def main():
         # Ses aygıtı (docs/ses.md): CI'da ses çıkmaz, yeter ki wpctl aygıtı görsün
         "-audiodev", "none,id=ses", "-device", "virtio-sound-pci,audiodev=ses",
         "-netdev", "user,id=eth0", "-device", f"{settings['net_device']},netdev=eth0,id=nic0",
+        # Boş USB denetleyicisi: "usb on" ile bellek takılabilsin
+        "-device", "qemu-xhci,id=usb",
         "-serial", f"unix:{serial_path},server=on,wait=off",
         "-qmp", f"unix:{qmp_path},server=on,wait=off",
     ])

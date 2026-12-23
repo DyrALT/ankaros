@@ -13,12 +13,20 @@ Item {
     property int selected: 0
     property bool trash: false
     property bool canPaste: false
+    // Seçili tek dosya: arşiv mi, başka bir uygulamayla açılabilir mi
+    property bool archive: false
+    property bool canOpenWith: false
+    // Kenar çubuğundaki belleğin menüsü. diskMounted: çıkarılabilir ve özellikleri var
+    property bool disk: false
+    property bool diskMounted: false
+    property point position
+    readonly property bool file: !disk && !trash && selected > 0
+    readonly property bool background: !disk && !trash && selected === 0
 
     signal triggered(action: string)
 
     function show(position: point) {
-        panel.x = Math.max(8, Math.min(position.x, width - panel.width - 8));
-        panel.y = Math.max(8, Math.min(position.y, height - panel.height - 8));
+        root.position = position;
         open = true;
     }
 
@@ -44,6 +52,8 @@ Item {
     GlassPanel {
         id: panel
 
+        x: Math.max(8, Math.min(root.position.x, root.width - width - 8))
+        y: Math.max(8, Math.min(root.position.y, root.height - height - 8))
         width: 240
         height: column.implicitHeight + 12
         radius: Theme.radius.md
@@ -63,9 +73,36 @@ Item {
             anchors.margins: 6
             spacing: 2
 
+            // Kenar çubuğundaki bellek
+            Action {
+                visible: root.disk
+                action: "openDisk"
+                icon: "open"
+                label: qsTr("Aç")
+            }
+
+            Action {
+                visible: root.disk && root.diskMounted
+                action: "ejectDisk"
+                icon: "eject"
+                label: qsTr("Çıkar")
+            }
+
+            MenuSeparator {
+                visible: root.disk && root.diskMounted
+            }
+
             // Dosya
             Action {
-                visible: !root.trash && root.selected > 0
+                visible: root.file && root.archive
+                action: "extract"
+                icon: "open"
+                label: qsTr("Buraya çıkar")
+                shortcut: qsTr("Enter")
+            }
+
+            Action {
+                visible: root.file && !root.archive
                 action: "open"
                 icon: "open"
                 label: qsTr("Aç")
@@ -73,7 +110,14 @@ Item {
             }
 
             Action {
-                visible: !root.trash && root.selected > 0
+                visible: root.file && root.canOpenWith
+                action: "openWith"
+                icon: "grid"
+                label: qsTr("Birlikte aç…")
+            }
+
+            Action {
+                visible: root.file
                 action: "cut"
                 icon: "cut"
                 label: qsTr("Kes")
@@ -81,19 +125,26 @@ Item {
             }
 
             Action {
-                visible: !root.trash && root.selected > 0
+                visible: root.file
                 action: "copy"
                 icon: "copy"
                 label: qsTr("Kopyala")
                 shortcut: qsTr("Ctrl+C")
             }
 
+            Action {
+                visible: root.file && !root.archive
+                action: "compress"
+                icon: "newFolder"
+                label: qsTr("Sıkıştır")
+            }
+
             MenuSeparator {
-                visible: !root.trash && root.selected > 0
+                visible: root.file
             }
 
             Action {
-                visible: !root.trash && root.selected === 1
+                visible: root.file && root.selected === 1
                 action: "rename"
                 icon: "pencil"
                 label: qsTr("Yeniden adlandır")
@@ -101,7 +152,7 @@ Item {
             }
 
             Action {
-                visible: !root.trash && root.selected > 0
+                visible: root.file
                 action: "trash"
                 icon: "trash"
                 label: qsTr("Çöp kutusuna taşı")
@@ -109,12 +160,12 @@ Item {
             }
 
             MenuSeparator {
-                visible: !root.trash && root.selected === 1
+                visible: root.file && root.selected === 1
             }
 
             // Boş yer
             Action {
-                visible: !root.trash && root.selected === 0
+                visible: root.background
                 action: "newFolder"
                 icon: "newFolder"
                 label: qsTr("Yeni klasör")
@@ -122,14 +173,14 @@ Item {
             }
 
             Action {
-                visible: !root.trash && root.selected === 0
+                visible: root.background
                 action: "newTextFile"
                 icon: "document"
                 label: qsTr("Yeni metin dosyası")
             }
 
             Action {
-                visible: !root.trash && root.selected === 0
+                visible: root.background
                 enabled: root.canPaste
                 action: "paste"
                 icon: "paste"
@@ -138,11 +189,11 @@ Item {
             }
 
             MenuSeparator {
-                visible: !root.trash && root.selected === 0
+                visible: root.background
             }
 
             Action {
-                visible: !root.trash && root.selected <= 1
+                visible: !root.trash && root.selected <= 1 && (!root.disk || root.diskMounted)
                 action: "details"
                 icon: "info"
                 label: qsTr("Özellikler")
@@ -151,7 +202,7 @@ Item {
 
             // Çöp kutusu
             Action {
-                visible: root.trash
+                visible: root.trash && !root.disk
                 enabled: root.selected > 0
                 action: "restore"
                 icon: "restart"
@@ -159,7 +210,7 @@ Item {
             }
 
             Action {
-                visible: root.trash
+                visible: root.trash && !root.disk
                 enabled: root.selected > 0
                 action: "delete"
                 icon: "trash"

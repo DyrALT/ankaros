@@ -28,4 +28,10 @@ ANKAROS_COMPOSITOR_DEPENDENCIES = \
 ANKAROS_COMPOSITOR_CONF_OPTS = \
 	-DQT_HOST_PATH=$(HOST_DIR)
 
+# Kabuk modülleri değişince üretilen QML kodu da yenilenmeli (ankaros-shell.mk'deki açıklama)
+define ANKAROS_COMPOSITOR_DROP_STALE_QML
+	find $(@D) -path '*/qmlcache/*_qml.cpp' -delete
+endef
+ANKAROS_COMPOSITOR_PRE_BUILD_HOOKS += ANKAROS_COMPOSITOR_DROP_STALE_QML
+
 $(eval $(cmake-package))

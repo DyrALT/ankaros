@@ -12,6 +12,9 @@ namespace ankaros {
 // Komut satırını alanlarına (sekmeyle ayrılmış) böler. Boş alanlar atlanır.
 std::vector<std::string> splitFields(const std::string &line);
 
+// Bağlanan kullanıcı bu grupta mı (root her zaman): ağ ayarı "netdev", diskler "users" ister
+bool userInGroup(uid_t uid, const char *name);
+
 // Denetim soketi sunucusu (protokol: common/protocol.h). epoll ile ana döngüye bağlanır.
 class ControlServer
 {

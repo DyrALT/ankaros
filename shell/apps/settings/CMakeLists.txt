@@ -1,4 +1,4 @@
-# Ayarlar uygulaması (karar 0013). Ankaros.UI ve Ankaros.System modüllerini kullanır.
+# Ayarlar uygulaması (karar 0013). Ankaros.UI, Ankaros.System ve Ankaros.Files modüllerini kullanır.
 qt_add_executable(ankaros-settings MACOSX_BUNDLE main.cpp)
 
 qt_add_qml_module(ankaros-settings
@@ -15,6 +15,7 @@ qt_add_qml_module(ankaros-settings
         WallpaperSettings.qml
         TaskbarSettings.qml
         AboutSettings.qml
+        DefaultAppsSettings.qml
         KeyboardSettings.qml
         OptionCard.qml
         Radio.qml
@@ -22,7 +23,7 @@ qt_add_qml_module(ankaros-settings
 
 target_link_libraries(ankaros-settings PRIVATE Qt6::Quick)
 if(NOT ANKAROS_SHELL_SHARED)
-    target_link_libraries(ankaros-settings PRIVATE ankaros_uiplugin ankaros_systemplugin)
+    target_link_libraries(ankaros-settings PRIVATE ankaros_uiplugin ankaros_systemplugin ankaros_filelibplugin)
     target_compile_definitions(ankaros-settings PRIVATE ANKAROS_SHELL_STATIC)
 endif()
 
