@@ -40,6 +40,9 @@ def firmware(arch):
     raise SystemExit(f"UEFI bulunamadı: {FIRMWARE[arch]}")
 
 
+PASSWORD = "kurulum7"  # kurulumda seçilen şifre
+
+
 class Machine:
     """UEFI'li bir bilgisayar: NVMe disk, USB klavye ve isteğe bağlı USB bellek. virtio aygıtı yoktur."""
 
@@ -144,7 +147,7 @@ def main():
         qt.send_key(machine.qmp, "ret")
         machine.pause(15)
         machine.shot("-sorular")
-        for text in ("nvme0n1", "shift-s shift-i shift-l"):
+        for text in ("nvme0n1", PASSWORD, PASSWORD, "shift-s shift-i shift-l"):
             # Türkçe Q'da "ı" fiziksel "i", noktalı "i" fiziksel "'" tuşudur
             for key in text.split() if " " in text else text:
                 qt.send_key(machine.qmp, key)
@@ -164,9 +167,10 @@ def main():
 
         machine = Machine(args, "3-kurulu", disk)
         check("kurulu sistem açıldı", machine.wait("login:", args.timeout))
+        check("seçilen şifreyle giriş ve sudo", qt.login_as_root(machine.console, machine.log, PASSWORD))
+        check("açılışta giriş ekranı", "greeter" in machine.command("sleep 8; ankarosctl session status"))
+        machine.command(f"ankarosctl session login ankaros {PASSWORD}")
         check("kurulu sistemde masaüstü", machine.desktop(args.timeout))
-        machine.console.sendall(b"root\n")
-        machine.wait("# ", 15)
         mounts = machine.command("mount | grep nvme")
         check("kök bölüm ikinci bölümde", "/dev/root on / " in mounts or "nvme0n1p2 on / " in machine.command("mount")
               or "259:2" in machine.command("mountpoint -d /"))

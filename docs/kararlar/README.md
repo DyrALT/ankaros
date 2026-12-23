@@ -33,3 +33,4 @@ kayıt değiştirilmez. Karar değişirse yeni bir kayıt yazılır ve eskisinin
 | [0022](0022-kurulum-diski.md) | Kurulum diski: UEFI, GRUB ve metin ekranında kurulum aracı | Kabul edildi |
 | [0023](0023-ev-klasoru.md) | Ev klasörleri veri diskinde | Kabul edildi |
 | [0024](0024-wifi.md) | Wi-Fi: wpa_supplicant, modül sürücüler ve kapalı firmware | Kabul edildi |
+| [0025](0025-sudo.md) | Kilitli root ve kullanıcının şifresiyle sudo | Kabul edildi |

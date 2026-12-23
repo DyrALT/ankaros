@@ -22,6 +22,9 @@ BR2_GENERATE_LOCALE="tr_TR.UTF-8"
 BR2_TARGET_TZ_INFO=y
 BR2_TARGET_LOCALTIME="Europe/Istanbul"
 # Kullanıcı hesapları: ankaros (şifre ankaros) ve giriş ekranı kullanıcısı (docs/oturum.md)
+# root hesabı kilitlidir, yönetici işleri sudo ve kullanıcının şifresiyle yapılır (karar 0025)
+# BR2_TARGET_ENABLE_ROOT_LOGIN is not set
+BR2_PACKAGE_SUDO=y
 BR2_ROOTFS_USERS_TABLES="$(BR2_EXTERNAL_ANKAROS_PATH)/board/qemu/users.txt"
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ANKAROS_PATH)/board/qemu/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_ANKAROS_PATH)/board/qemu/post-build.sh"

@@ -19,7 +19,7 @@ Gereksinimler: Apple Silicon Mac, [OrbStack](https://orbstack.dev), Homebrew. Ku
 git clone --recursive <repo-adresi> && cd ankaros
 ./scripts/build.sh        # ilk derleme uzun sürer (araç zinciri dahil)
 ./scripts/progress.sh     # derleme ilerlemesi (canlı: watch -n 5 ./scripts/progress.sh)
-./scripts/run-qemu.sh     # kullanıcı: root, şifre yok. Çıkış: Ctrl-a x
+./scripts/run-qemu.sh     # kullanıcı: ankaros, şifre: ankaros. Çıkış: Ctrl-a x
 ./scripts/shell-preview.sh  # masaüstü kabuğunu Mac'te bir pencerede açar
 ```
 

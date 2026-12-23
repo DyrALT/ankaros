@@ -31,7 +31,8 @@ sudo dd if=ankaros-kurulum.img of=/dev/sdX bs=4M conv=fsync status=progress
 
 1. Kurulabilecek diskler listelenir. Açılışın yapıldığı USB, kullanımda olan ve 12 GB'tan küçük diskler görünmez.
 2. Diskin adı yazılır (ör. `nvme0n1`). Boş bırakmak vazgeçmektir.
-3. `SİL` yazılınca **diskteki her şey silinir**. Buraya kadar hiçbir şey yazılmaz.
+3. Bilgisayarın şifresi iki kez sorulur.
+4. `SİL` yazılınca **diskteki her şey silinir**. Buraya kadar hiçbir şey yazılmaz.
 
 | Bölüm | Biçim | Boyut | İçerik |
 |---|---|---|---|
@@ -39,8 +40,8 @@ sudo dd if=ankaros-kurulum.img of=/dev/sdX bs=4M conv=fsync status=progress
 | `ankaros-kok` | ext4 | 4 GB | Sistem ve ev klasörü |
 | `ankaros-veri` | ext4 | kalanı | Uygulamalar ve katmanlar ([karar 0017](kararlar/0017-veri-diski.md)) |
 
-Kurulan sistem kullanıcı `ankaros`, şifre `ankaros` ile gelir ve oturumu kendisi açar. İkisi de Ayarlar ›
-Kullanıcı'dan değiştirilir.
+Kurulan sistemde kullanıcı `ankaros`'tur, şifresi kurulumda seçilendir ve açılışta sorulur. İkisi de Ayarlar ›
+Kullanıcı'dan değiştirilir. "ankaros'u dene" ile açılan sistemde şifre `ankaros`'tur.
 
 ## Yapı
 
@@ -64,4 +65,3 @@ Baştan sona deneme (dene, kur, kurulu diskten aç):
 - Ekran kartı hızlandırması yok, masaüstü yazılımla çizilir ve yavaştır.
 - Diskin tamamı kullanılır, başka bir sistemin yanına kurulmaz.
 - Kurulu sistemi güncellemenin yolu henüz yok.
-- Seri konsolu olan bilgisayarda root girişi şifre sormaz (geliştirme imajı).

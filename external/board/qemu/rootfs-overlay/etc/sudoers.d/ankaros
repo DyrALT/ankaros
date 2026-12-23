@@ -1,0 +1,6 @@
+# Yönetici yetkisi (docs/oturum.md, karar 0025): sudo grubundakiler kendi şifreleriyle root olarak komut çalıştırır.
+# "sudo" grubunun kuralı /etc/sudoers'tadır.
+Defaults passprompt="[sudo] %p için şifre: "
+Defaults badpass_message="Şifre yanlış, bir daha deneyin."
+Defaults secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+Defaults env_keep += "LANG LC_ALL ANKAROS_ACCENT_RGB"

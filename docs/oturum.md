@@ -15,13 +15,27 @@ ankaros-init
 
 | Kullanıcı | Şifre | Gruplar | Görevi |
 |---|---|---|---|
-| `ankaros` | `ankaros` | video, input, audio, users | Varsayılan kullanıcı |
+| `ankaros` | `ankaros` (kurulu sistemde kurulumda seçilen) | video, input, audio, users, netdev, sudo | Varsayılan kullanıcı |
 | `ankaros-login` | yok, oturum açamaz | video, input | Giriş ekranını çalıştırır |
-| `root` | yok | | Yalnızca seri konsoldan girilir (geliştirme ve kurtarma) |
+| `root` | kilitli, oturum açamaz | | Yönetici işleri, `sudo` ile |
 
 - Hesaplar `external/board/qemu/users.txt`'te tanımlıdır (Buildroot kullanıcı tablosu).
 - Şifre derleme sırasında hash'lenir. Ayarlar › Kullanıcı'dan değiştirilebilir.
 - `video` ekran kartına, `input` klavye ve fareye erişim içindir. udev aygıt dosyalarını bu gruplara verir.
+
+## Yönetici yetkisi
+
+Ubuntu'daki gibidir ([karar 0025](kararlar/0025-sudo.md)): `sudo` grubundaki kullanıcı kendi şifresiyle root olarak
+komut çalıştırır. Şifre 5 dakika boyunca yeniden sorulmaz.
+
+```bash
+sudo ankarosctl restart ankaros-network
+sudo -i                                   # root kabuğu
+```
+
+- Root hesabının şifresi kilitlidir: seri konsoldan, `su` ile ya da giriş ekranından girilemez.
+- Ayarlar `external/board/qemu/rootfs-overlay/etc/sudoers.d/ankaros`'tadır.
+- `sudo` ankaros'un kendi sisteminde çalışır. Katmandaki uygulamalar onunla ankaros'ta root olamaz.
 
 ## Akış
 
@@ -87,7 +101,7 @@ Ayarlar › Kullanıcı'dan kapatılabilir.
   deneme içindir (gerçek girişi giriş ekranı yapar).
 - Hata mesajları ("Şifre yanlış") doğrudan ekranda gösterilecek biçimde Türkçedir.
 
-Seri konsolda root olarak denemek için:
+Denemek için (`sudo -i` ile):
 
 ```bash
 ankarosctl session status

@@ -6,7 +6,7 @@ Kullanım:
     ./scripts/qemu-test.py --command "ankaros-shell-preview" --wait 20 --screenshot ekran.ppm
     ./scripts/qemu-test.py --wait 15 --actions "click 326 860; sleep 10" --screenshot ekran.png
 
-Adımlar: imaj açılır (değişiklikler kaydedilmez, -snapshot), giriş isteminde root olarak girilir,
+Adımlar: imaj açılır (değişiklikler kaydedilmez, -snapshot), giriş isteminde ankaros kullanıcısıyla girilip sudo ile root olunur,
 --command arka planda çalıştırılır, --wait saniye beklenir, --actions sırayla uygulanır (tıklama, sürükleme,
 tuş, yazı, seri konsolda komut, ara ekran görüntüsü, bkz. run_actions), QEMU'nun screendump komutuyla ekran
 görüntüsü alınır ve sanal makine kapatılır. Seri konsol çıktısı --log dosyasına yazılır.
@@ -260,6 +260,17 @@ def type_text(path, text):
         send_key(path, KEY_NAMES.get(char, char))
 
 
+def login_as_root(console, log, password="ankaros"):
+    """Giriş isteminde ankaros kullanıcısıyla girer, sudo ile root kabuğu açar (root hesabı kilitlidir)."""
+    secret = password.encode() + b"\n"
+    for text, answer in ((b"assword:", b"ankaros\n"), (b"$ ", secret), ("için şifre:".encode(), b"sudo -i\n"),
+                         (b"# ", secret)):
+        console.sendall(answer)
+        if not wait_for(console, text, 15, log):
+            return False
+    return True
+
+
 def run_actions(actions, qmp_path, console, log, screenshot):
     """Eylemler ";" ile ayrılır:
     click X Y      sol tıklama (1440x900 koordinatları)
@@ -404,8 +415,9 @@ def main():
             if not wait_for(console, b"login:", args.boot_timeout, log):
                 print("Giriş istemi gelmedi", file=sys.stderr)
                 return 1
-            console.sendall(b"root\n")
-            wait_for(console, b"# ", 15, log)
+            if not login_as_root(console, log):
+                print("root yetkisi alınamadı", file=sys.stderr)
+                return 1
             if args.command:
                 # Komutun çıktısı da günlüğe düşsün diye seri konsola yönlendirilir.
                 console.sendall(f"({args.command}) > /dev/{settings['console']} 2>&1 &\n".encode())

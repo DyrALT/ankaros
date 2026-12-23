@@ -122,6 +122,10 @@ install_to() {
   [ ! -e "$TARGET/hata" ] || fail "kurulum diski okunamadı"
   umount "$TARGET/kaynak"
   mkdir -p "$TARGET/kok/boot" "$TARGET/kok/var/lib/ankaros"
+  # Seçilen şifre. Hash'te | bulunmaz. Kurulum diskinin otomatik girişi kurulu sisteme geçmez.
+  sed -i "s|^ankaros:[^:]*:|ankaros:$2:|" "$TARGET/kok/etc/shadow"
+  grep -qF "ankaros:$2:" "$TARGET/kok/etc/shadow" || fail "şifre yazılamadı"
+  sed -i 's/^autologin *=.*/autologin =/' "$TARGET/kok/etc/ankaros/session.conf"
 
   echo "[4/4] Önyükleyici kuruluyor"
   mount -o ro "$source_efi" "$TARGET/kaynak"
@@ -160,13 +164,38 @@ read -r disk || disk=""
 echo "$disks" | cut -d ' ' -f 1 | grep -qxF -- "$disk" || fail "listede böyle bir disk yok: $disk"
 
 echo
+echo "Bilgisayarın şifresini seçin. Yazdıklarınız ekranda görünmez."
+# shellcheck disable=SC3045 # BusyBox'ın sh'ı read -s'yi destekler
+while :; do
+  printf "Şifre: "
+  read -r -s password || fail "şifre okunamadı"
+  echo
+  printf "Şifre (yeniden): "
+  read -r -s again || fail "şifre okunamadı"
+  echo
+  # Oturum yöneticisinin kuralları (docs/oturum.md): boş olamaz, sekme bulunamaz
+  if [ -z "$password" ]; then
+    echo "Şifre boş olamaz."
+  elif [ "$password" != "$again" ]; then
+    echo "Şifreler aynı değil."
+  elif [ "$password" != "$(printf %s "$password" | tr -d '\t')" ]; then
+    echo "Şifrede sekme olamaz."
+  else
+    break
+  fi
+done
+hash=$(printf '%s\n' "$password" | mkpasswd -m sha512 -P 0) || hash=""
+unset password again
+case "$hash" in "\$6\$"*) ;; *) fail "şifre hazırlanamadı" ;; esac
+
+echo
 echo "$disk DİSKİNDEKİ HER ŞEY SİLİNECEK. Bu geri alınamaz."
 printf "Sürdürmek için büyük harflerle SİL yazın: "
 read -r answer || answer=""
 # Kurulum konsolunda Türkçe klavye olmayabilir
 [ "$answer" = "SİL" ] || [ "$answer" = "SIL" ] || { echo "Vazgeçildi, hiçbir şey değişmedi."; exit 2; }
 echo
-install_to "$disk"
+install_to "$disk" "$hash"
 echo
 echo "Kuruldu. Kurulum diskini çıkarıp bilgisayarı yeniden başlatın."
-echo "Kullanıcı: ankaros, şifre: ankaros. İlk açılışta Ayarlar › Kullanıcı'dan değiştirin."
+echo "Kullanıcı adı: ankaros. Giriş ekranında ve yönetici işlerinde (sudo) seçtiğiniz şifre sorulur."
