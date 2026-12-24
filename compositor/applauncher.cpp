@@ -7,22 +7,27 @@
 
 Q_LOGGING_CATEGORY(lcLauncher, "ankaros.launcher")
 
-bool AppLauncher::launch(const QString &command, const QString &waylandDisplay) const
+QStringList AppLauncher::split(const QString &command) const
 {
-    return run(QProcess::splitCommand(command), waylandDisplay);
+    return QProcess::splitCommand(command);
 }
 
-bool AppLauncher::run(const QStringList &command, const QString &waylandDisplay) const
+int AppLauncher::run(const QStringList &command, const QString &waylandDisplay)
 {
     QStringList arguments = command;
     if (arguments.isEmpty()) {
         qCWarning(lcLauncher) << "Boş komut";
-        return false;
+        return 0;
     }
 
-    QProcess process;
-    process.setProgram(arguments.takeFirst());
-    process.setArguments(arguments);
+    // startDetached değil: çıkış kodu gerekli. Uygulama yine de kendi oturumunda (setsid) çalışır.
+    // Nesnenin sahibi yoktur, çünkü silinen QProcess süreci öldürür: süreç kapanınca silinir.
+    auto *process = new QProcess;
+    process->setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
+    process->setProcessChannelMode(QProcess::ForwardedChannels);
+    process->setStandardInputFile(QProcess::nullDevice());
+    process->setProgram(arguments.takeFirst());
+    process->setArguments(arguments);
 
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("WAYLAND_DISPLAY"), waylandDisplay);
@@ -41,15 +46,23 @@ bool AppLauncher::run(const QStringList &command, const QString &waylandDisplay)
     if (!environment.contains(QStringLiteral("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT")))
         environment.insert(QStringLiteral("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT"),
                            QStringLiteral("1000"));
-    process.setProcessEnvironment(environment);
+    process->setProcessEnvironment(environment);
 
-    process.setWorkingDirectory(QDir::homePath());
+    process->setWorkingDirectory(QDir::homePath());
 
-    qint64 pid = 0;
-    if (!process.startDetached(&pid)) {
-        qCWarning(lcLauncher) << "Başlatılamadı:" << command.join(u' ') << process.errorString();
-        return false;
+    process->start();
+    // Yalnızca exec'in sonucu beklenir (birkaç ms), program yoksa hemen belli olur
+    if (!process->waitForStarted()) {
+        qCWarning(lcLauncher) << "Başlatılamadı:" << command.join(u' ') << process->errorString();
+        delete process;
+        return 0;
     }
-    qCInfo(lcLauncher) << "Başlatıldı:" << command.join(u' ') << "pid" << pid;
-    return true;
+    const int id = ++m_lastId;
+    qCInfo(lcLauncher) << "Başlatıldı:" << command.join(u' ') << "pid" << process->processId();
+    connect(process, &QProcess::finished, this,
+            [this, process, id](int code, QProcess::ExitStatus status) {
+                process->deleteLater();
+                emit finished(id, status == QProcess::CrashExit || code != 0);
+            });
+    return id;
 }

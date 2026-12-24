@@ -78,8 +78,8 @@ if(ANKAROS_SHELL_TESTS)
     # Mağaza listesi ve apt çıktıları (Paket Merkezi)
     add_executable(storedata_test qml/Ankaros/System/storedata_test.cpp
         qml/Ankaros/System/storedata.cpp)
-    target_include_directories(storedata_test PRIVATE qml/Ankaros/System)
-    target_link_libraries(storedata_test PRIVATE Qt6::Core)
+    target_include_directories(storedata_test PRIVATE qml/Ankaros/System qml/Ankaros/UI)
+    target_link_libraries(storedata_test PRIVATE Qt6::Qml)
     add_test(NAME storedata_test COMMAND storedata_test
         ${CMAKE_CURRENT_SOURCE_DIR}/qml/Ankaros/System/magaza.tsv)
     # Dosya işlemleri ve türleri (docs/dosyalar.md)
@@ -100,6 +100,11 @@ if(ANKAROS_SHELL_TESTS)
     target_include_directories(accentcolor_test PRIVATE qml/Ankaros/UI)
     target_link_libraries(accentcolor_test PRIVATE Qt6::Gui)
     add_test(NAME accentcolor_test COMMAND accentcolor_test)
+    # Aramaların ortak kuralı: Türkçe harfler ve işaretler fark etmez
+    add_executable(searchtext_test qml/Ankaros/UI/searchtext_test.cpp qml/Ankaros/UI/searchtext.h)
+    target_include_directories(searchtext_test PRIVATE qml/Ankaros/UI)
+    target_link_libraries(searchtext_test PRIVATE Qt6::Qml)
+    add_test(NAME searchtext_test COMMAND searchtext_test)
 endif()
 
 # Uygulamalar (karar 0013)

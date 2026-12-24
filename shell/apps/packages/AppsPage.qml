@@ -30,9 +30,9 @@ Item {
     })))
     readonly property bool empty: allApps.length === 0 && !installing && !failed
     readonly property var visibleApps: {
-        const query = search.text.trim().toLocaleLowerCase();
+        const query = search.text.trim();
         return root.allApps.filter(app => query.length === 0
-            || app.name.toLocaleLowerCase().includes(query) || app.package.includes(query));
+            || SearchText.rank(query, app.name, app.package) >= 0);
     }
 
     ColumnLayout {

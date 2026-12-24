@@ -49,6 +49,7 @@ qt_add_qml_module(ankaros_ui
         accent.cpp
         accentcolor.h
         accentcolor.cpp
+        searchtext.h
     RESOURCES
         fonts/Inter-Regular.ttf
         fonts/Inter-Medium.ttf

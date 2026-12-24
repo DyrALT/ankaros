@@ -16,6 +16,8 @@ Item {
     // Penceresi açık uygulamalar ve odaktaki uygulama
     property var running: []
     property string activeApp
+    // Başlatılmış ama penceresi henüz gelmemiş uygulamalar, son başlatılan en sonda
+    property var opening: []
     // Son kullanılan uygulamalar, en yeniden eskiye: [{ app, time }, ...] (Appearance.recentApps)
     property var recentApps: []
     property string userName
@@ -67,6 +69,7 @@ Item {
     // Tam ekranda alt çubuk şu an gösteriliyor mu (fare altta, alt çubuğun üstünde ya da bir paneli açık)
     property bool taskBarPeeking: false
     readonly property bool taskBarWanted: bottomEdgeHover.hovered || taskBarHover.hovered || startMenu.open
+                                          || opening.length > 0
                                           || calendar.open || quickSettings.open
 
     // Pencerelerin üst üste sırası. Compositor pencereleri öne getirirken bunu kullanır.
@@ -91,6 +94,9 @@ Item {
     signal fileDragStarted(uriList: string)
     signal fileDragMoved(position: point, window: var)
     signal fileDragEnded(position: point, window: var)
+
+    // Başlat paneli ya da kilit ekranı kapandı, klavye son kullanılan pencereye dönmeli
+    signal windowFocusRequested
 
     // Kullanıcı bir uygulamayı başlattığında. Compositor bunu dinleyip uygulamayı çalıştırır ya da
     // penceresi açıksa öne getirir.
@@ -188,12 +194,17 @@ Item {
         appLaunched(app);
     }
 
+    // Penceresi gelmeden kapanan uygulama: sağ altta kart çıkar, "Yeniden dene" aynı komutu çalıştırır
+    function showLaunchFailure(app, command) {
+        launchCards.show(app, command);
+    }
+
     // Sahnedeki bir nokta masaüstünün kendi arayüzünde mi (alt çubuk, açık paneller, pencere geçişi).
     // Öyleyse o noktaya tıklamak arkadaki pencereyi öne getirmez.
     function shellAt(position) {
         if (switcher.visible || root.locked || firstRunVisible || desktopFiles.busy)
             return true;
-        for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu, diskCards]) {
+        for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu, diskCards, launchCards]) {
             if (item.visible && item.contains(item.mapFromItem(null, position)))
                 return true;
         }
@@ -228,7 +239,8 @@ Item {
             enabled: !root.locked
             filesVisible: root.filesVisible
             store: root.store
-            cardInset: diskCards.height > 0 ? diskCards.height + diskCards.spacing : 0
+            cardInset: (diskCards.height > 0 ? diskCards.height + diskCards.spacing : 0)
+                       + (launchCards.height > 0 ? launchCards.height + launchCards.spacing : 0)
             onMenuRequested: position => root.showContextMenu(position)
             onActivated: root.filesActivated()
             onCommandRequested: command => root.commandRequested(command)
@@ -359,6 +371,10 @@ Item {
         onLogoutRequested: root.session?.logout()
         onRebootRequested: root.session?.reboot()
         onPoweroffRequested: root.session?.poweroff()
+        onFocusReleased: {
+            if (!root.locked)
+                root.windowFocusRequested();
+        }
     }
 
     // Tam ekranda alt çubuğu geri getiren ince şerit: ekranın en altı. Fare olaylarını tüketmez
@@ -410,6 +426,7 @@ Item {
         backdrop: scene
         apps: root.taskBarApps
         running: root.running
+        opening: root.opening
         activeApp: root.activeApp
         startMenuOpen: startMenu.open
         calendarOpen: calendar.open
@@ -446,6 +463,17 @@ Item {
         disks: root.disks
         locked: root.locked
         onOpenRequested: path => root.commandRequested(["ankaros-files", path])
+    }
+
+    LaunchCards {
+        id: launchCards
+
+        anchors.right: parent.right
+        anchors.bottom: diskCards.top
+        anchors.rightMargin: Theme.size.taskBarMargin
+        anchors.bottomMargin: diskCards.height > 0 ? diskCards.spacing : 0
+        locked: root.locked
+        onRetryRequested: command => root.commandRequested(command)
     }
 
     CalendarPopup {
@@ -543,6 +571,7 @@ Item {
         locked: root.locked
         backdrop: Appearance.wallpaperOnLock ? scene : defaultWallpaper
         userName: root.userName
+        onFocusReleased: root.windowFocusRequested()
         onSubmitted: password => {
             if (root.session)
                 root.session.unlock(password);

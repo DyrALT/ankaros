@@ -16,6 +16,8 @@ Item {
     property bool busy: false
 
     signal submitted(string password)
+    // Kilit ekranı kapandı, klavye pencerelere dönebilir
+    signal focusReleased
 
     function fail(message) {
         root.error = message;
@@ -43,6 +45,9 @@ Item {
         if (visible) {
             background.capture();
             reset();
+        } else {
+            field.releaseFocus();
+            root.focusReleased();
         }
     }
 

@@ -26,6 +26,8 @@ AnkarosCompositor {
     property var hiddenByShowDesktop: []
 
     readonly property var runningApps: windows.map(w => w.appName)
+    // Başlatılmış ama penceresi henüz gelmemiş uygulamalar: [{ id, app, command, deadline }, ...]
+    property var opening: []
     readonly property string activeApp: windows.find(w => w.active)?.appName ?? ""
 
     // Ayarlar uygulamasının bir sayfası istendiğinde: penceresi açıksa öne getir, değilse o sayfayla başlat
@@ -38,8 +40,29 @@ AnkarosCompositor {
             raise(own[own.length - 1]);
             own[own.length - 1].takeFocus();
         } else {
-            AppLauncher.launch(AppCatalog.command("Ayarlar") + " --page " + page, socketName);
+            startApp([...AppLauncher.split(AppCatalog.command("Ayarlar")), "--page", page]);
         }
+    }
+
+    // Uygulamayı başlat. Penceresi gelene kadar alt çubukta "Açılıyor…" görünür. Zaten açıksa görünmez:
+    // yeni dosyayı açık pencerede açan uygulamadan yeni pencere gelmeyebilir.
+    function startApp(command) {
+        const app = AppCatalog.nameForCommand(command);
+        const id = AppLauncher.run(command, socketName);
+        if (app === "" || runningApps.includes(app))
+            return;
+        if (id === 0)
+            desktop.showLaunchFailure(app, command);
+        else
+            opening = opening.concat([{ id: id, app: app, command: command, deadline: Date.now() + 60000 }]);
+    }
+
+    // Uygulamanın yeni bir penceresi geldi, açılmıştır. Pencere listedeki hiçbir uygulamanın değilse
+    // (app_id'si bilinmiyor) hangisinden geldiği anlaşılamaz, en eski açılış bitmiş sayılır.
+    function windowNamed(name) {
+        if (opening.length === 0 || name === "")
+            return;
+        opening = AppCatalog.names.includes(name) ? opening.filter(item => item.app !== name) : opening.slice(1);
     }
 
     // Bir noktada en üstte görünen pencere. margin: çerçevenin dışındaki boyutlandırma tutamakları da
@@ -129,12 +152,14 @@ AnkarosCompositor {
     // Alt çubuktan ya da başlat panelinden bir uygulamaya tıklandığında: penceresi yoksa başlat,
     // odaktaysa küçült, değilse öne getir.
     function activate(app) {
+        if (opening.some(item => item.app === app))
+            return;
         Appearance.noteAppUsed(app);
         const own = windows.filter(w => w.appName === app);
         if (own.length === 0) {
             const command = AppCatalog.command(app);
             if (command)
-                AppLauncher.launch(command, socketName);
+                startApp(AppLauncher.split(command));
             else
                 console.warn("Bu uygulama için komut tanımlı değil:", app);
             return;
@@ -196,11 +221,12 @@ AnkarosCompositor {
                     // Kullanıcının seçimi (Ayarlar › Alt çubuk), seçim yoksa apps.json'daki varsayılan
                     const pinned = (Appearance.customPinnedApps ? Appearance.pinnedApps : AppCatalog.pinned)
                         .filter(app => AppCatalog.launchable.includes(app));
-                    return pinned.concat(compositor.runningApps.filter(
+                    return pinned.concat(compositor.runningApps.concat(compositor.opening.map(item => item.app)).filter(
                         (app, i, all) => !pinned.includes(app) && all.indexOf(app) === i));
                 }
                 recentApps: Appearance.recentApps.filter(recent => AppCatalog.launchable.includes(recent.app))
                 running: compositor.runningApps
+                opening: compositor.opening.map(item => item.app)
                 activeApp: compositor.activeApp
                 userName: Session.userName
                 session: Session
@@ -213,9 +239,10 @@ AnkarosCompositor {
                 visible: !Session.greeter
                 filesVisible: !Session.greeter
                 windowAt: position => compositor.windowAt(position)
-                onCommandRequested: command => AppLauncher.run(command, compositor.socketName)
+                onCommandRequested: command => compositor.startApp(command)
                 // Klavye masaüstüne geçer, pencereler odağı bırakır
                 onFilesActivated: GlobalKeys.clearKeyboardFocus(compositor.defaultSeat)
+                onWindowFocusRequested: compositor.focusNext(null)
                 onFileDragStarted: uriList => desktopDrag.start(uriList)
                 onFileDragMoved: (position, window) => desktopDrag.move(position, window)
                 onFileDragEnded: (position, window) => desktopDrag.finish(position, window)
@@ -442,6 +469,8 @@ AnkarosCompositor {
                 void AppCatalog.names;
                 return AppCatalog.nameForAppId(window.appId);
             });
+            window.appNameChanged.connect(() => compositor.windowNamed(window.appName));
+            compositor.windowNamed(window.appName);
             window.minimizeTarget = () => desktop.taskIconCenter(window.appName);
             window.placementPoint = () => compositor.windows.some(
                 w => w !== window && !w.closing && w.appName === window.appName) ? GlobalKeys.pointerPosition() : null;
@@ -470,6 +499,46 @@ AnkarosCompositor {
         }
     }
 
+    // Dosyalar ve Paket Merkezi'nden açılan uygulamalar
+    LaunchListener {
+        id: launchListener
+
+        onRequested: command => {
+            if (!desktop.locked)
+                compositor.startApp(command);
+        }
+    }
+
+    Connections {
+        target: AppLauncher
+
+        // Penceresi gelmeden kapanan uygulama. Hatasız kapandıysa işi başka bir sürece devretmiş olabilir,
+        // pencere için biraz daha beklenir.
+        function onFinished(id: int, failed: bool) {
+            const item = compositor.opening.find(item => item.id === id);
+            if (!item)
+                return;
+            if (failed) {
+                compositor.opening = compositor.opening.filter(other => other !== item);
+                desktop.showLaunchFailure(item.app, item.command);
+            } else {
+                item.deadline = Math.min(item.deadline, Date.now() + 10000);
+            }
+        }
+    }
+
+    // Penceresi hiç gelmeyen uygulamanın göstergesi kalmasın
+    Timer {
+        interval: 1000
+        repeat: true
+        running: compositor.opening.length > 0
+        onTriggered: {
+            const now = Date.now();
+            if (compositor.opening.some(item => item.deadline <= now))
+                compositor.opening = compositor.opening.filter(item => item.deadline > now);
+        }
+    }
+
     // Pencerelerle masaüstü arasında dosya sürükleme
     DesktopDrag {
         id: desktopDrag
@@ -482,7 +551,12 @@ AnkarosCompositor {
         onDropped: (urls, position) => desktop.dropFiles(urls, position)
     }
 
-    onCreatedChanged: if (created && !Session.greeter) desktopDrag.open()
+    onCreatedChanged: {
+        if (created && !Session.greeter) {
+            desktopDrag.open();
+            launchListener.listen();
+        }
+    }
 
     // Uygulamalardan kendi başlık çubuklarını çizmemelerini iste, çerçeveyi biz çiziyoruz (karar 0007).
     XdgDecorationManagerV1 {

@@ -36,6 +36,12 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - USB bellekler ve SD kartlar (FAT, exFAT, NTFS, ext4) takılınca açılıyor, Dosyalar'ın kenar çubuğundan güvenle
   çıkarılıyor ([karar 0027](docs/kararlar/0027-usb-bellekler.md)).
 - Arşivler (zip, 7z, rar, tar) çift tıklayınca çıkarılıyor, dosyalar sağ tıkla zip yapılıyor.
+- Açılan uygulama alt çubukta hemen soluk simge ve "açılıyor" balonuyla görünüyor. Penceresi gelmeden kapanırsa
+  "Yeniden dene" düğmeli bir kart çıkıyor ([docs/mimari.md](docs/mimari.md)).
+- Başlat paneli, Dosyalar ve Paket Merkezi aramalarında Türkçe harfler ve büyük/küçük harf fark etmiyor: "ozgecmis"
+  "Özgeçmiş"i buluyor.
+- Çince, Japonca, Korece ve renkli emoji boş kutu yerine doğru görünüyor (Noto Sans CJK ve Noto Color Emoji). Yazı
+  tipleri katmanlarla da paylaşılıyor, imaj yaklaşık 30 MB büyüdü.
 - Uygulamalar tam ekran olabiliyor (video, sunum), kendi başlık çubuğunu çizenlerin büyütme ve küçültme düğmeleri çalışıyor.
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
@@ -47,6 +53,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 
 ### Düzeltildi
 
+- Başlat paneli bir kez açılıp kapandıktan ya da ekran kilidi açıldıktan sonra ekran durmadan yeniden çiziliyor,
+  grafik hızlandırma olmayan bilgisayarda bir işlemci çekirdeğini sürekli dolduruyordu.
+- Başlat paneli ya da kilit ekranı kapanınca klavye son kullanılan pencereye dönüyor.
 - Firefox'a klavyeyle hiçbir şey yazılamıyordu: compositor tuşları uygulamanın yalnızca bir klavye bağlantısına
   gönderiyordu.
 - X11 uygulamalarının bazı pencereleri soluk, neredeyse beyaz görünüyordu (ör. VLC'de video).

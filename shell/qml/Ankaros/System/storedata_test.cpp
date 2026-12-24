@@ -68,6 +68,8 @@ static void searches()
     CHECK(StoreData::parseSearch(output, QStringLiteral("note"), 1).size() == 1);
     CHECK(StoreData::parseSearch(output, QStringLiteral("note wiki"), 9).size() == 1);
     CHECK(StoreData::parseSearch(output, QStringLiteral("  "), 9).isEmpty());
+    // Türkçe klavyeyle büyük yazılınca da (ortak arama kuralı)
+    CHECK(StoreData::parseSearch(output, QStringLiteral("WİKI"), 9).size() == 1);
     CHECK(StoreData::searchPattern(QStringLiteral("c++")) == QLatin1String("c\\+\\+"));
 }
 

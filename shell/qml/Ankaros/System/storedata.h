@@ -18,7 +18,8 @@ QVariantList parseCatalog(const QString &text);
 // atlanır.
 QVariantList parseSearch(const QString &output, const QString &query, qsizetype limit);
 
-// Aranan kelimeler. apt-cache düzenli ifade beklediği için searchPattern özel karakterleri kaçırır.
+// Aranan kelimeler, ortak arama kuralıyla (searchtext.h). apt-cache düzenli ifade beklediği için
+// searchPattern özel karakterleri kaçırır.
 QStringList searchWords(const QString &query);
 QString searchPattern(const QString &word);
 

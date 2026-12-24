@@ -1,5 +1,6 @@
 #include "filemanager.h"
 
+#include "../System/launchrequest.h"
 #include "archives.h"
 #include "fileoperations.h"
 #include "filetypes.h"
@@ -673,7 +674,7 @@ void FileManager::compress(const QStringList &paths)
 
 void FileManager::start(const QStringList &command)
 {
-    if (command.isEmpty())
+    if (command.isEmpty() || launchrequest::send(command))
         return;
     if (!QProcess::startDetached(command.first(), command.mid(1), home()))
         emit failed(tr("Uygulama başlatılamadı."));

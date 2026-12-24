@@ -179,9 +179,11 @@ button-layout=':minimize,maximize,close'
 <!-- ankaros: yazı tipleri ankaros-katman ile paylaşılır (docs/katmanlar.md) -->
 <fontconfig>
   <dir>/run/ankaros/yazi-tipleri</dir>
-  <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+  <alias><family>sans-serif</family><prefer><family>Inter</family><family>Noto Sans CJK JP</family></prefer></alias>
   <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
-  <alias><family>monospace</family><prefer><family>JetBrains Mono</family></prefer></alias>
+  <!-- GNOME uygulamalarının (Papers) istediği yazı tipi, Inter türevidir. Debian deposunda yoktur. -->
+  <alias binding="same"><family>Adwaita Sans</family><accept><family>Inter</family></accept></alias>
+  <alias><family>monospace</family><prefer><family>JetBrains Mono</family><family>Noto Sans Mono CJK JP</family></prefer></alias>
 </fontconfig>
 ' || fail "katman hazırlanamadı"
   # Oturumun dili tr_TR.UTF-8. Dağıtımların kök dosya sisteminde yoktur, uygulamalar İngilizceye düşerdi.

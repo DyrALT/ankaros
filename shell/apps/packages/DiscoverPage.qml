@@ -18,7 +18,7 @@ Item {
     readonly property string query: search.text.trim()
     readonly property bool searching: query.length > 0
     readonly property var visibleApps: StoreCatalog.apps.filter(app => searching
-        ? [app.name, app.kind, app.description, app.package].some(text => root.fold(text).includes(root.fold(root.query)))
+        ? SearchText.rank(root.query, app.name, [app.kind, app.description, app.package].join(" ")) >= 0
         : root.category.length === 0 || app.category === root.category)
     readonly property bool layerInstalled: Packages.layers.some(layer => layer.id === "debian" && layer.installed)
 
@@ -27,11 +27,6 @@ Item {
 
     signal installRequested(entry: var)
     signal removeRequested(app: var)
-
-    // Büyük/küçük harf ve noktalı/noktasız i farkı aramayı etkilemesin
-    function fold(text: string): string {
-        return text.toLocaleLowerCase(Qt.locale("tr_TR")).replace(/ı/g, "i");
-    }
 
     function show(entry: var) {
         current = entry;
