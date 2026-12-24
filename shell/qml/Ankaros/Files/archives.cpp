@@ -145,11 +145,13 @@ void Extraction::report()
 Result Extraction::readFailure() const
 {
     // Şifre yalnızca zip'te sorulur, libarchive şifreli 7z ve rar'ı çözemez
-    const bool zip =
-        (archive_format(m_reader.get()) & ARCHIVE_FORMAT_BASE_MASK) == ARCHIVE_FORMAT_ZIP;
+    const int format = archive_format(m_reader.get()) & ARCHIVE_FORMAT_BASE_MASK;
+    const bool zip = format == ARCHIVE_FORMAT_ZIP;
     if (m_encrypted && zip)
         return {m_password.isEmpty() ? tr("Arşiv şifreli.") : tr("Şifre yanlış"), {}, true};
-    if (m_encrypted || archive_read_has_encrypted_entries(m_reader.get()) > 0)
+    // Biçim tanınmadıysa sorulmaz: libarchive o durumda dizisinin dışındaki belleği okur ve
+    // çökebilir
+    if (m_encrypted || (format != 0 && archive_read_has_encrypted_entries(m_reader.get()) > 0))
         return {tr("Şifreli %1 arşivleri açılamıyor.").arg(m_file.suffix().toUpper()), {}, false};
     return {
         tr("“%1” açılamadı: arşiv bozuk ya da desteklenmiyor.").arg(m_file.fileName()), {}, false};
