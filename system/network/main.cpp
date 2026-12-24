@@ -8,6 +8,7 @@
 #include "link.h"
 #include "netconfig.h"
 #include "protocol.h"
+#include "settingsbackup.h"
 #include "wifi.h"
 
 #include <algorithm>
@@ -300,9 +301,12 @@ int main()
             } else {
                 const NetworkConfig config = configFrom(command, 1);
                 reply.error = service.apply(config);
-                if (reply.error.empty() &&
-                    !replaceFile(configPath, formatNetworkConfig(config), 0644))
-                    reply.error = "Ayar kaydedilemedi";
+                if (reply.error.empty()) {
+                    if (replaceFile(configPath, formatNetworkConfig(config), 0644))
+                        backupSettings();
+                    else
+                        reply.error = "Ayar kaydedilemedi";
+                }
             }
             service.refreshNow();
             return reply;

@@ -31,5 +31,5 @@ dosya sistemi baştan yazılıyor, kullanıcının dosyaları ve ayarları silin
 ## Sonuçlar
 
 - Dosyalar ve ayarlar güncellemede korunur. İmajdaki `/home` değişirse eski kullanıcılara yansımaz.
-- Şifreler `/etc/shadow`'dadır, güncellemede imajdakine döner.
+- Şifreler `/etc/shadow`'dadır, güncellemede imajdakine döner. [Karar 0028](0028-ayarlarin-yedegi.md) ile korunur.
 - Uygulamalar ve dosyalar aynı alanı paylaşır: disk dolarsa ikisi de etkilenir.

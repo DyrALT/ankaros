@@ -367,6 +367,7 @@ def main():
     parser.add_argument("--boot-timeout", type=float, default=120)
     parser.add_argument("--data-disk", help="kalıcı veri diski (.qcow2, yoksa oluşturulur). Katman ve kurulan "
                         "uygulamalar sonraki denemelerde de kalır. Verilmezse her seferinde boş disk açılır")
+    parser.add_argument("--password", default="ankaros", help="ankaros kullanıcısının şifresi (veri diskinde değiştirildiyse)")
     parser.add_argument("--accel", choices=["hvf", "kvm", "tcg"], help="varsayılan: makineye göre seçilir")
     args = parser.parse_args()
 
@@ -437,7 +438,7 @@ def main():
             if not wait_for(console, b"login:", args.boot_timeout, log):
                 print("Giriş istemi gelmedi", file=sys.stderr)
                 return 1
-            if not login_as_root(console, log):
+            if not login_as_root(console, log, args.password):
                 print("root yetkisi alınamadı", file=sys.stderr)
                 return 1
             if args.command:

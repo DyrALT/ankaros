@@ -90,3 +90,5 @@ else
   mount -t ext4 -o ro,nosuid,nodev "$device" "$MOUNTPOINT" || exit 1
   log "$device -> $MOUNTPOINT (salt okunur)"
 fi
+# Şifre, otomatik giriş ve ağlar güncellemede silinmesin (karar 0028). Oturum ve ağ servisi bunu bekler.
+/usr/libexec/ankaros/ayar-yedegi esitle || true

@@ -62,7 +62,8 @@ autoconnect = yes
 
 - Ağ adı ve şifre onaltılık yazılır, çünkü ikisinde de her karakter bulunabilir. **Bu şifreleme değildir.**
 - Statik adres için `network.conf`'taki `mode`, `address`, `gateway`, `dns` satırları eklenir.
-- Dosya kök dosya sistemindedir: sistem imajı değiştirilince `network.conf` gibi silinir.
+- Dosya kök dosya sistemindedir. `network.conf` gibi veri diskinde yedeklenir, sistem güncellenince geri yüklenir
+  ([karar 0028](kararlar/0028-ayarlarin-yedegi.md)).
 
 ## Denetim soketi
 

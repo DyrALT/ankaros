@@ -1,6 +1,7 @@
 #include "wifi.h"
 
 #include "config.h"
+#include "settingsbackup.h"
 
 #include <algorithm>
 #include <csignal>
@@ -345,7 +346,10 @@ std::string Wifi::configure(const std::string &ssid, const NetworkConfig &config
 
 bool Wifi::save()
 {
-    return replaceFile(settingsPath, formatWifiSettings(m_settings), 0600);
+    if (!replaceFile(settingsPath, formatWifiSettings(m_settings), 0600))
+        return false;
+    backupSettings();
+    return true;
 }
 
 bool Wifi::handle(int fd)
