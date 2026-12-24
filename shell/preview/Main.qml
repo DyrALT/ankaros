@@ -22,6 +22,8 @@
 //   --quick-settings     hızlı ayarları açık göster
 //   --context-menu       masaüstünün sağ tık menüsünü açık göster
 //   --first-run          ilk açılıştaki uygulama seçimini göster
+//   --opening            bir uygulama açılıyormuş gibi göster
+//   --launch-failed      açılamayan uygulamanın kartını göster
 //   --usb                USB bellek takılmış gibi göster
 //   --login              giriş ekranını göster (compositor --login gibi). Şifre: ankaros
 //   --lock               masaüstünü kilitli olarak başla. Şifre: ankaros
@@ -98,6 +100,7 @@ Window {
             "Fotoğraflar", "Takvim", "Hesap Makinesi", "Sistem İzleyici", "Notlar", "Paket Merkezi"]
         taskBarApps: ["Dosyalar", "Terminal", "Tarayıcı", "Metin Düzenleyici", "Müzik", "Fotoğraflar"]
         running: ["Dosyalar", "Terminal"]
+        opening: window.args.includes("--opening") ? ["Fotoğraflar"] : []
         activeApp: "Dosyalar"
         recentApps: [
             { app: "Terminal", time: new Date() },
@@ -115,6 +118,8 @@ Window {
         onSettingsRequested: page => console.log("Ayarlar açılacak:", page)
 
         Component.onCompleted: {
+            if (window.args.includes("--launch-failed"))
+                showLaunchFailure("Fotoğraflar", []);
             const search = window.args.indexOf("--search");
             if (search >= 0)
                 showStartMenu("home", window.args[search + 1]);

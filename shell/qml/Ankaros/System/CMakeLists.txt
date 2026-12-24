@@ -80,4 +80,6 @@ qt_add_resources(ankaros_system "store"
 )
 
 target_link_libraries(ankaros_system PRIVATE Qt6::Quick)
+# searchtext.h (ortak arama kuralı)
+target_include_directories(ankaros_system PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../UI)
 ankaros_install_qml_module(ankaros_system Ankaros/System)

@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
+#include <QProcess>
 #include <QUrl>
 
 #include <unistd.h>
@@ -141,4 +142,18 @@ QString AppCatalog::command(const QString &name) const
 QString AppCatalog::nameForAppId(const QString &appId) const
 {
     return m_namesByAppId.value(appId, appId);
+}
+
+QString AppCatalog::nameForCommand(const QStringList &command) const
+{
+    QString name;
+    qsizetype longest = 0;
+    for (auto app = m_commands.cbegin(); app != m_commands.cend(); ++app) {
+        const QStringList parts = QProcess::splitCommand(app.value());
+        if (parts.size() > longest && command.mid(0, parts.size()) == parts) {
+            name = app.key();
+            longest = parts.size();
+        }
+    }
+    return name;
 }

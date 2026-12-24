@@ -124,8 +124,9 @@ katmanlara sonradan eklenen ayarlar da böyle gelir:
 
 - **Türkçe:** Oturumun dili `tr_TR.UTF-8`, dağıtımların kök dosya sisteminde yoktur. Debian'da `locales`, Fedora'da
   `glibc-langpack-tr` kurulur. Kurulamazsa (internet yok) katman yine kullanılır, uygulamalar İngilizce açılır.
-- **Yazı tipleri:** ankaros'un Inter ve JetBrains Mono'su `/run/ankaros/yazi-tipleri` olarak paylaşılır,
-  `/etc/fonts/conf.d/09-ankaros.conf` onları `sans-serif`, `system-ui` ve `monospace` yapar.
+- **Yazı tipleri:** ankaros'un Inter, JetBrains Mono, Noto Sans CJK ve Noto Color Emoji'si `/run/ankaros/yazi-tipleri`
+  olarak paylaşılır, `/etc/fonts/conf.d/09-ankaros.conf` ilk ikisini `sans-serif`, `system-ui` ve `monospace` yapar,
+  Noto'yu yedek olarak ekler. GNOME'un istediği Adwaita Sans'ın yerine de Inter kullanılır.
 - **Pencere düğmeleri:** kendi başlık çubuğunu çizen uygulamalara küçült ve büyüt düğmeleri.
 
 ## Çalıştırma: `ankaros-katman`
@@ -144,7 +145,8 @@ katmanlara sonradan eklenen ayarlar da böyle gelir:
   - ankaros'un yazı tipleri (`/run/ankaros/yazi-tipleri`)
   - USB bellekler (`/run/media`). Uygulama açıkken takılan ya da çıkarılan bellek de yansır, katmandaki bağlamalar
     ankaros'a sızmaz (`MS_SLAVE`)
-  - kullanıcının ev klasörü ve `XDG_RUNTIME_DIR` (Wayland soketi)
+  - kullanıcının ev klasörü ve `XDG_RUNTIME_DIR` (Wayland soketi). Buradaki `ankaros-baslat` soketi katmandan gelen
+    istekleri reddeder, bir katman uygulaması ankaros'ta program başlatamaz ([mimari.md](mimari.md))
   - `/tmp`'deki X soketi de böylece katmana geçer, X11 uygulamaları `DISPLAY=:0` ile bağlanır
     ([xwayland.md](xwayland.md))
 - Katmanın köküne `pivot_root` ile geçilir. `chroot` yetmez: çekirdek chroot içindeki sürece yeni kullanıcı ad

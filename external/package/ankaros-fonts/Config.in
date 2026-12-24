@@ -1,0 +1,10 @@
+config BR2_PACKAGE_ANKAROS_FONTS
+	bool "ankaros-fonts"
+	depends on BR2_PACKAGE_FONTCONFIG
+	select BR2_PACKAGE_LIBPNG # FreeType renkli emojiyi PNG olarak okur
+	help
+	  Inter'de olmayan karakterlerin yazı tipleri: Çince, Japonca ve
+	  Korece için Noto Sans CJK, emoji için Noto Color Emoji.
+
+	  https://github.com/notofonts/noto-cjk
+	  https://github.com/googlefonts/noto-emoji

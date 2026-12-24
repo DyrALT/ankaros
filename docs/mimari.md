@@ -61,6 +61,13 @@ Gerçekte compositor (`compositor/Main.qml`) şöyle çalışır:
   göstergeleri buradan gelir.
 - Alt çubukta ya da başlat panelinde bir uygulamaya tıklanınca: penceresi yoksa `AppLauncher` (C++)
   onu `WAYLAND_DISPLAY=wayland-0` ile başlatır, odaktaysa küçültür, değilse öne getirir.
+- Başlatılan uygulama penceresi gelene kadar alt çubukta "açılıyor" görünür (`compositor/Main.qml`, `opening`).
+  Penceresi gelmeden hatayla kapanırsa "açılamadı" kartı çıkar, 60 saniye sonra gösterge kendiliğinden kalkar.
+  Dosyalar ve Paket Merkezi de uygulamaları compositor'a başlattırır: `$XDG_RUNTIME_DIR/ankaros-baslat` soketi
+  (`launchlistener.cpp`, `System/launchrequest.h`). Katmandaki süreçlerin istekleri bağlama ad alanından tanınıp
+  reddedilir, ekran kilitliyken gelenler yok sayılır.
+- Başlat paneli ya da kilit ekranı kapanınca klavye odağı bırakılır ve son pencereye döner. Gizli kutuda kalan
+  imleç yanıp söndükçe ekranı durmadan yeniden çizdiriyordu.
 - Kendi kenarlığını çizen uygulamalarda (xdg-decoration desteklemeyenler) ankaros çerçevesi çizilmez
   (karar 0007).
 - Pencerelerin üst üste sırası `Desktop.nextZ()` ile verilir. Kabuğun kendi pencereleri (Ayarlar) ve

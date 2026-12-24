@@ -44,6 +44,8 @@ qt_add_qml_module(ankaros-compositor
         globalkeys.cpp
         keyboardlayout.h
         keyboardlayout.cpp
+        launchlistener.h
+        launchlistener.cpp
         primaryselection.h
         primaryselection.cpp
         spiceagent.h

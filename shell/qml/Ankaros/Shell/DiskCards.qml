@@ -3,7 +3,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 
 import Ankaros.Files
 import Ankaros.UI
@@ -100,93 +99,26 @@ Column {
     Repeater {
         model: cards
 
-        Rectangle {
+        NoticeCard {
             id: card
 
             required property string volume
             required property string kind
-            required property string title
-            required property string detail
             required property string path
 
             width: root.width
-            height: Math.max(64, text.implicitHeight + 24)
-            radius: 14
-            color: Theme.color.surfaceWindow
-            border.color: Theme.color.border
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-            }
-
+            action: kind === "mounted" ? qsTr("Aç") : ""
             // Yazma sürerken kart kalır
-            Timer {
-                running: card.kind !== "ejecting" && !hover.hovered
-                interval: 8000
-                onTriggered: root.hide(card.volume)
+            expires: kind !== "ejecting"
+            onDismissed: root.hide(volume)
+            onActionClicked: {
+                root.openRequested(path);
+                root.hide(volume);
             }
 
-            HoverHandler {
-                id: hover
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 10
-                spacing: 14
-
-                Icon {
-                    name: "usb"
-                    size: 22
-                }
-
-                ColumnLayout {
-                    id: text
-
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: card.title
-                        textFormat: Text.PlainText
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: card.detail.length > 0
-                        text: card.detail
-                        color: Theme.color.textSecondary
-                        font.pixelSize: Theme.font.small
-                        wrapMode: Text.Wrap
-                    }
-                }
-
-                PushButton {
-                    visible: card.kind === "mounted"
-                    text: qsTr("Aç")
-                    onClicked: {
-                        root.openRequested(card.path);
-                        root.hide(card.volume);
-                    }
-                }
-
-                HoverButton {
-                    implicitWidth: 28
-                    implicitHeight: 28
-                    radius: 14
-                    onClicked: root.hide(card.volume)
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "close"
-                        size: 14
-                    }
-                }
+            Icon {
+                name: "usb"
+                size: 22
             }
         }
     }

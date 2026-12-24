@@ -47,6 +47,9 @@ public:
     Q_INVOKABLE QString command(const QString &name) const;
     // Wayland app_id'sine karşılık gelen uygulama adı. Listede yoksa app_id'nin kendisi döner.
     Q_INVOKABLE QString nameForAppId(const QString &appId) const;
+    // Başlatılan komutun uygulaması: komutu, verilenin başıyla aynı olan (sonrası açılacak
+    // dosyadır). Listede yoksa boş döner.
+    Q_INVOKABLE QString nameForCommand(const QStringList &command) const;
 
     bool load(const QString &path);
 

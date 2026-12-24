@@ -48,4 +48,6 @@ qt_add_qml_module(ankaros_filelib
 )
 
 target_link_libraries(ankaros_filelib PRIVATE Qt6::Quick LibArchive::LibArchive)
+# searchtext.h (ortak arama kuralı)
+target_include_directories(ankaros_filelib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../UI)
 ankaros_install_qml_module(ankaros_filelib Ankaros/Files)

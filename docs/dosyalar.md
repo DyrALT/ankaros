@@ -11,7 +11,7 @@ Kullanıcının yetkisiyle çalışır. Yalnızca USB bellekleri bağlamak için
 - **Sürükleme:** klasöre, kenar çubuğundaki yere ya da pencerenin boş yerine bırakılır. Aynı diskte taşır, başka
   diske ya da Ctrl basılıyken kopyalar.
 - **Aynı ad:** Atla, İkisini de tut ("ad 2.txt") ya da Değiştir. Değiştirilen dosya çöp kutusuna gider.
-- **Arama:** bulunulan klasörde ve altındakilerde ada göre, en çok 500 sonuç.
+- **Arama:** bulunulan klasörde ve altındakilerde ada göre, en çok 500 sonuç. Türkçe harfler ve büyük/küçük harf fark etmez.
 
 | Kısayol | İş |
 |---|---|

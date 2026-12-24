@@ -2,6 +2,7 @@
 
 #include "appimagefile.h"
 #include "debpackage.h"
+#include "launchrequest.h"
 #include "rpmpackage.h"
 #include "socketrequest.h"
 
@@ -387,7 +388,7 @@ void Packages::clearFailure()
 void Packages::launch(const QString &command) const
 {
     QStringList arguments = QProcess::splitCommand(command);
-    if (arguments.isEmpty())
+    if (arguments.isEmpty() || launchrequest::send(arguments))
         return;
     const QString program = arguments.takeFirst();
     if (!QProcess::startDetached(program, arguments, QDir::homePath()))

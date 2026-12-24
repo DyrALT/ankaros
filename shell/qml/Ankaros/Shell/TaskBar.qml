@@ -12,6 +12,8 @@ GlassPanel {
     // Çubukta gösterilecek uygulamalar (sabitlenmiş ve çalışanlar)
     property var apps: []
     property var running: []
+    // Penceresi henüz gelmemiş uygulamalar, son başlatılan en sonda
+    property var opening: []
     property string activeApp
     property bool startMenuOpen: false
     // Ağ durumu (Desktop.network). null ise ağ simgesi soluk görünür.
@@ -110,6 +112,9 @@ GlassPanel {
 
                 app: modelData
                 running: root.running.includes(modelData)
+                opening: root.opening.includes(modelData)
+                bubbleShown: !root.locked && !root.startMenuOpen && !root.calendarOpen && !root.quickSettingsOpen
+                             && root.opening[root.opening.length - 1] === modelData
                 active: root.activeApp === modelData
                 onClicked: root.appClicked(modelData)
             }

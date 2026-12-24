@@ -2,6 +2,7 @@
 
 #include "fileoperations.h"
 #include "filetypes.h"
+#include "searchtext.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -10,6 +11,8 @@
 #include <algorithm>
 
 namespace {
+
+namespace searchtext = ankaros::searchtext;
 
 constexpr int refreshDelay = 80;
 constexpr qsizetype maxResults = 500;
@@ -200,8 +203,8 @@ void FolderModel::refresh()
         apply(readFolder());
     } else if (isTrash()) {
         QList<Entry> entries = readFolder();
-        entries.removeIf([needle = filetypes::folded(m_query)](const Entry &entry) {
-            return !filetypes::folded(entry.name).contains(needle);
+        entries.removeIf([needle = searchtext::fold(m_query)](const Entry &entry) {
+            return !searchtext::fold(entry.name).contains(needle);
         });
         apply(entries);
     } else {
@@ -215,7 +218,7 @@ void FolderModel::startSearch()
     m_searching = true;
     emit searchingChanged();
     QThread *thread = QThread::create([this, cancelled = m_searchCancelled, root = m_path,
-                                       needle = filetypes::folded(m_query), hidden = m_showHidden] {
+                                       needle = searchtext::fold(m_query), hidden = m_showHidden] {
         QList<Entry> found;
         QDir::Filters filters = QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot;
         if (hidden)
@@ -224,7 +227,7 @@ void FolderModel::startSearch()
         QDirIterator iterator(root, filters, QDirIterator::Subdirectories);
         while (iterator.hasNext() && !*cancelled && found.size() < maxResults) {
             iterator.next();
-            if (filetypes::folded(iterator.fileName()).contains(needle))
+            if (searchtext::fold(iterator.fileName()).contains(needle))
                 found.append(makeEntry(iterator.fileInfo()));
         }
         // stopSearch iş parçacığını bekler, this burada hâlâ vardır. Eski aramanın sonucu atılır.
@@ -486,13 +489,13 @@ void FolderModel::selectPaths(const QStringList &paths)
 
 int FolderModel::findByPrefix(const QString &prefix) const
 {
-    const QString needle = filetypes::folded(prefix);
+    const QString needle = searchtext::fold(prefix);
     const int start = currentIndex();
     // Tek harfte sıradaki, uzun yazılışta (hızlı yazma) bulunduğu yerden
     const int offset = prefix.size() == 1 ? 1 : 0;
     for (int i = 0; i < m_entries.size(); ++i) {
         const int row = int((std::max(0, start) + (start < 0 ? 0 : offset) + i) % m_entries.size());
-        if (filetypes::folded(m_entries.at(row).name).startsWith(needle))
+        if (searchtext::fold(m_entries.at(row).name).startsWith(needle))
             return row;
     }
     return -1;

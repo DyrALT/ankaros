@@ -33,13 +33,17 @@ const entries = [
       keywords: "hakkında sürüm çekirdek işlemci bellek disk ekran kartı açılış süresi" }
 ];
 
-// Sorgunun bütün kelimeleri başlıkta, sayfa adında ya da anahtar kelimelerde geçen ayarlar
-function search(query) {
-    const words = query.toLocaleLowerCase().split(/\s+/).filter(word => word.length > 0);
-    if (words.length === 0)
-        return [];
-    return entries.filter(entry => {
-        const text = (entry.title + " " + entry.pageTitle + " " + entry.keywords).toLocaleLowerCase();
-        return words.every(word => text.includes(word));
-    });
+// Sorgunun bütün kelimeleri başlıkta, sayfa adında ya da anahtar kelimelerde geçen ayarlar. Başlığında
+// geçenler önce, eşitlerde listedeki sıra (sort eşitlerin yerini değiştirebilir).
+// rank: SearchText.rank (Ankaros.UI)
+function search(query, rank) {
+    return entries
+        .map((entry, index) => ({
+            entry: entry,
+            index: index,
+            rank: rank(query, entry.title, entry.pageTitle + " " + entry.keywords)
+        }))
+        .filter(match => match.rank >= 0)
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .map(match => match.entry);
 }

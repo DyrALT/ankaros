@@ -23,6 +23,11 @@ Item {
         input.forceActiveFocus();
     }
 
+    // Gizlenen alanda çağrılır: odakta kalan imleç gizliyken de ekranı durmadan yeniden çizdirir
+    function releaseFocus() {
+        input.focus = false;
+    }
+
     // Hatalı şifrede kısa bir sallanma
     function shake() {
         shakeAnimation.restart();

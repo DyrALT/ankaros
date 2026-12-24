@@ -61,6 +61,8 @@ BR2_PACKAGE_XKEYBOARD_CONFIG=y
 BR2_PACKAGE_FONTCONFIG=y
 BR2_PACKAGE_DEJAVU=y
 BR2_PACKAGE_DEJAVU_MONO=y
+# Çince, Japonca, Korece ve emoji (Noto)
+BR2_PACKAGE_ANKAROS_FONTS=y
 
 # X11 uygulamaları (docs/xwayland.md, karar 0019): Xwayland, onu ihtiyaç olunca başlatan
 # xwayland-satellite ve Xwayland'in klavye düzenini derlemek için kullandığı xkbcomp

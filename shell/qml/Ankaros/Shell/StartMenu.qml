@@ -23,12 +23,14 @@ GlassPanel {
     // "… dakika önce" yazılarının hesaplandığı an, panel her açıldığında güncellenir
     property date now: new Date()
 
-    readonly property string query: search.text.trim().toLocaleLowerCase()
+    readonly property string query: search.text.trim()
     // Arama sonuçları: önce uygulamalar, sonra ayarlar
     readonly property var results: query.length === 0 ? [] : apps
-        .filter(app => app.toLocaleLowerCase().includes(query))
-        .map(app => ({ kind: "app", app: app, title: app, subtitle: qsTr("Uygulama"), page: "" }))
-        .concat(SettingsIndex.search(query).map(entry => ({
+        .map((app, index) => ({ app: app, index: index, rank: SearchText.rank(query, app) }))
+        .filter(match => match.rank >= 0)
+        .sort((a, b) => a.rank - b.rank || a.index - b.index)
+        .map(match => ({ kind: "app", app: match.app, title: match.app, subtitle: qsTr("Uygulama"), page: "" }))
+        .concat(SettingsIndex.search(query, (text, title, other) => SearchText.rank(text, title, other)).map(entry => ({
             kind: "setting",
             app: "Ayarlar",
             title: entry.title,
@@ -56,9 +58,18 @@ GlassPanel {
     signal logoutRequested
     signal rebootRequested
     signal poweroffRequested
+    // Panel kapandı, klavye pencerelere dönebilir
+    signal focusReleased
 
     function focusSearch() {
         search.forceActiveFocus();
+    }
+
+    function releaseFocus() {
+        const focused = search.activeFocus;
+        search.focus = false;
+        if (focused)
+            focusReleased();
     }
 
     function setQuery(text) {
@@ -113,8 +124,11 @@ GlassPanel {
         view = "home";
         now = new Date();
         powerMenu.opacity = 0;
+        // Kapanınca odak bırakılır: gizli kutunun yanıp sönen imleci ekranı durmadan yeniden çizdiriyordu
         if (open)
             search.forceActiveFocus();
+        else
+            releaseFocus();
     }
 
     Keys.onEscapePressed: root.open = false
@@ -210,7 +224,7 @@ GlassPanel {
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: search.text.length === 0
-                    text: qsTr("Uygulama, dosya ya da ayar ara")
+                    text: qsTr("Uygulama ya da ayar ara")
                     color: Theme.color.textSecondary
                     font.pixelSize: Theme.font.large
                 }

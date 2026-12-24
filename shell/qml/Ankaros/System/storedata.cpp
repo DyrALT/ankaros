@@ -1,5 +1,7 @@
 #include "storedata.h"
 
+#include "searchtext.h"
+
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -69,7 +71,7 @@ QVariantList parseCatalog(const QString &text)
 
 QStringList searchWords(const QString &query)
 {
-    return query.toLower().split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+    return ankaros::searchtext::words(query);
 }
 
 QString searchPattern(const QString &word)
@@ -104,18 +106,18 @@ QVariantList parseSearch(const QString &output, const QString &query, qsizetype 
         if (!isApplicationPackage(name))
             continue;
         // apt uzun açıklamada da arar, burada yalnızca görünen yazılarda geçenler kalır
+        const QString text = ankaros::searchtext::fold(summary);
         int rank = 0;
         for (const QString &word : words) {
             const QRegularExpression whole(
-                QStringLiteral("\\b%1\\b").arg(QRegularExpression::escape(word)),
-                QRegularExpression::CaseInsensitiveOption);
+                QStringLiteral("\\b%1\\b").arg(QRegularExpression::escape(word)));
             if (name == word)
                 rank += 0;
             else if (name.startsWith(word))
                 rank += 1;
             else if (name.contains(word))
                 rank += 2;
-            else if (whole.match(summary).hasMatch())
+            else if (whole.match(text).hasMatch())
                 rank += 3;
             else
                 rank += 1000;
