@@ -1,0 +1,95 @@
+#!/bin/sh
+# Bilgisayarın ayarlarını veri diskinde de tutar: sistem güncellenince kök dosya sistemi baştan yazılır,
+# ayarlar silinmesin (karar 0028).
+#
+#   ayar-yedegi esitle   açılışta, veri diski bağlanınca (veri-diski). Bu kök dosya sistemi yeniyse
+#                        ayarları veri diskinden geri yükler, değilse yedeği yeniler.
+#   ayar-yedegi kaydet   bir ayar değişince (ankaros-session, ankaros-network) yedeği yeniler
+#
+# Yedek: kullanıcıların şifre hash'leri (uid 1000 ve üstü), session.conf, network.conf, wifi.conf.
+# Kök dosya sisteminin yeni olduğu, imajda bulunmayan $MARK dosyasının yokluğundan anlaşılır.
+set -u
+umask 077
+ROOT="${ANKAROS_KOK:-}" # yalnızca testler için
+ETC=$ROOT/etc
+MARK=$ETC/ankaros/ayarlar-esitlendi
+DATA=$ROOT/var/lib/ankaros
+SAVED=$DATA/ayarlar
+CONFIGS="session.conf network.conf wifi.conf"
+
+log() { echo "ayar-yedegi: $*"; }
+
+# Dosyayı yerine tek adımda koyar: elektrik kesilirse ya eskisi ya yenisi kalır. İçerik aynıysa yazmaz.
+#   put KAYNAK HEDEF İZİN
+put() {
+  cmp -s "$1" "$2" && return
+  temp="$2.yeni.$$" # iki servis aynı anda kaydedebilir
+  dd if="$1" of="$temp" conv=fsync 2>/dev/null && chmod "$3" "$temp" && mv "$temp" "$2" && return
+  rm -f "$temp"
+  return 1
+}
+
+# "ad:hash" satırları. Şifresi boş olan yazılmaz.
+hashes() {
+  awk -F: 'NR == FNR { if ($3 >= 1000 && $3 < 60000) user[$1] = 1; next }
+    ($1 in user) && $2 != "" { print $1 ":" $2 }' "$ETC/passwd" "$ETC/shadow"
+}
+
+save() {
+  mkdir -p "$SAVED" && chmod 700 "$SAVED" || return 1
+  for name in $CONFIGS; do
+    if [ -e "$ETC/ankaros/$name" ]; then
+      put "$ETC/ankaros/$name" "$SAVED/$name" 600 || return 1
+    else
+      rm -f "$SAVED/$name"
+    fi
+  done
+  # En son yazılır: varlığı yedeğin tamamlandığını gösterir
+  list="$SAVED/liste.yeni.$$"
+  hashes > "$list" && [ -s "$list" ] && put "$list" "$SAVED/sifreler" 600
+  status=$?
+  rm -f "$list"
+  return $status
+}
+
+restore() {
+  for name in $CONFIGS; do
+    [ -e "$SAVED/$name" ] || continue
+    mode=644
+    [ "$name" = wifi.conf ] && mode=600
+    put "$SAVED/$name" "$ETC/ankaros/$name" "$mode" || return 1
+  done
+  # İmajdaki dosyanın sahibi ve izinleri korunur, yalnızca hash'ler değişir. root'a dokunulmaz.
+  cp -p "$ETC/shadow" "$ETC/shadow+" \
+    && awk -F: -v OFS=: 'NR == FNR { hash[$1] = $2; next }
+      $1 != "root" && ($1 in hash) && hash[$1] != "" { $2 = hash[$1] } { print }' \
+      "$SAVED/sifreler" "$ETC/shadow" > "$ETC/shadow+" \
+    && [ "$(wc -l < "$ETC/shadow+")" -eq "$(wc -l < "$ETC/shadow")" ] \
+    && sync && mv "$ETC/shadow+" "$ETC/shadow" && return 0
+  rm -f "$ETC/shadow+"
+  return 1
+}
+
+case "${1:-}" in
+  esitle)
+    rm -f "$SAVED"/*.yeni.* "$ETC"/ankaros/*.yeni.* # elektrik kesintisinden kalanlar
+    if [ ! -e "$MARK" ] && [ -s "$SAVED/sifreler" ]; then
+      restore || { log "ayarlar geri yüklenemedi, sonraki açılışta yeniden denenecek"; exit 1; }
+      sync
+      log "sistem yenilenmiş, ayarlar veri diskinden geri yüklendi"
+    else
+      save || { log "ayarlar veri diskine yazılamadı"; exit 1; }
+    fi
+    [ -e "$MARK" ] || : > "$MARK"
+    ;;
+  kaydet)
+    # Eşitlenmemiş bir kök dosya sistemi (veri diski yok ya da geri yükleme yarım) yedeğin üstüne yazmasın
+    [ -e "$MARK" ] || exit 0
+    [ -n "$ROOT" ] || mountpoint -q "$DATA" || exit 0
+    save || { log "ayarlar veri diskine yazılamadı"; exit 1; }
+    ;;
+  *)
+    echo "kullanım: ayar-yedegi esitle | kaydet" >&2
+    exit 2
+    ;;
+esac

@@ -64,4 +64,5 @@ Baştan sona deneme (dene, kur, kurulu diskten aç):
 - Wi-Fi sürücüleri ve firmware'leri var ama gerçek kartta denenmedi ([docs/ag.md](ag.md)). Kablolu ağda Intel, Realtek ve USB bağdaştırıcı sürücüleri var, firmware isteyenler çalışmayabilir.
 - Ekran kartı hızlandırması yok, masaüstü yazılımla çizilir ve yavaştır.
 - Diskin tamamı kullanılır, başka bir sistemin yanına kurulmaz.
-- Kurulu sistemi güncellemenin yolu henüz yok.
+- Kurulu sistemi güncellemenin yolu henüz yok. Sistem bölümü yenilenirse şifre ve ağ ayarları korunur
+  ([karar 0028](kararlar/0028-ayarlarin-yedegi.md)).

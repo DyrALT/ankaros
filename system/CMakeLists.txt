@@ -61,11 +61,14 @@ if(ANKAROS_SYSTEM_TESTS)
             ankaros-katman-core ankaros-apps-core ankaros-disks-core)
         add_test(NAME ${test} COMMAND ${test})
     endforeach()
+    add_test(NAME ayar_yedegi_test COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/ayar_yedegi_test.sh
+        ${CMAKE_CURRENT_SOURCE_DIR}/scripts/ayar-yedegi)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # Unix soketleri (SOCK_CLOEXEC, SO_PEERCRED) Linux'a özgü
-    target_sources(ankaros-common PRIVATE common/control.cpp common/protocol.cpp)
+    target_sources(ankaros-common PRIVATE common/control.cpp common/protocol.cpp
+        common/settingsbackup.cpp)
 
     add_executable(ankaros-init
         init/main.cpp

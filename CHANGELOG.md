@@ -43,6 +43,8 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - Çince, Japonca, Korece ve renkli emoji boş kutu yerine doğru görünüyor (Noto Sans CJK ve Noto Color Emoji). Yazı
   tipleri katmanlarla da paylaşılıyor, imaj yaklaşık 30 MB büyüdü.
 - Uygulamalar tam ekran olabiliyor (video, sunum), kendi başlık çubuğunu çizenlerin büyütme ve küçültme düğmeleri çalışıyor.
+- Şifre, Wi-Fi ağları, sabit IP ve otomatik giriş seçimi sistem güncellenince silinmiyor
+  ([karar 0028](docs/kararlar/0028-ayarlarin-yedegi.md)).
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Değişti

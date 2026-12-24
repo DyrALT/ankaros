@@ -30,7 +30,9 @@ masaüstü gelir. Başka bir ad için: `./scripts/utm-olustur.sh deneme`.
   ./scripts/utm-olustur.sh --guncelle deneme     # başka bir ad
   ```
 
-  Sanal makinenin içinde yapılan değişiklikler (değiştirilen şifre, ağ ayarı) bu işlemde silinir.
+  Şifre, ağ ayarları ve otomatik giriş korunur ([karar 0028](kararlar/0028-ayarlarin-yedegi.md)). `/etc`'de elle yapılan diğer
+  değişiklikler silinir. Yedek bu özellikle gelen imajın ilk açılışında başlar, ona geçilen güncellemede ayarlar
+  bir kez daha silinir.
 - Sanal makinenin ikinci bir diski var: 16 GB'lık **veri diski** (`veri.qcow2`, yer kapladıkça büyür,
   [karar 0017](kararlar/0017-veri-diski.md)). ankaros onu ilk açılışta biçimlendirip `/var/lib/ankaros`'a
   bağlar. Kurulan uygulamalar ve katmanlar burada durur, `--guncelle` ona dokunmaz. Eski bir sanal makinede

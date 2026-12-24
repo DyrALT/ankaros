@@ -89,7 +89,7 @@ Ayarlar › Kullanıcı'dan kapatılabilir.
 | `logout` | oturumdaki kullanıcı, root | Oturumu kapatır, giriş ekranına döner |
 | `poweroff`, `reboot` | ekrandaki kullanıcı, root | init'e iletir |
 | `autologin`, `on`/`off` | oturumdaki kullanıcı | `session.conf`'u yazar |
-| `passwd`, eski, yeni | oturumdaki kullanıcı | Eski şifreyi doğrular, `/etc/shadow`'daki hash'i değiştirir |
+| `passwd`, eski, yeni | oturumdaki kullanıcı | Eski şifreyi doğrular, `/etc/shadow`'daki hash'i değiştirir, veri diskindeki yedeği yeniler ([karar 0028](kararlar/0028-ayarlarin-yedegi.md)) |
 
 - Hatalı şifreden sonra 1,5 saniye boyunca yeni deneme kabul edilmez.
 - Yalnızca uid'si 1000 ve üstü olan kullanıcılar oturum açabilir. Sistem kullanıcıları açamaz.

@@ -10,6 +10,7 @@
 #include "protocol.h"
 #include "sessionconfig.h"
 #include "sessionlog.h"
+#include "settingsbackup.h"
 
 #include <cerrno>
 #include <csignal>
@@ -596,6 +597,8 @@ ControlServer::Reply SessionManager::handle(const std::vector<std::string> &comm
             FILE *file = fopen(configPath, "w");
             if (!file || fputs(text.c_str(), file) < 0 || fclose(file) != 0)
                 reply.error = std::string("ayar kaydedilemedi: ") + strerror(errno);
+            else
+                backupSettings();
         }
     } else if (name == "passwd" && args == 2) {
         if (!fromSession || peer == 0) {
@@ -608,8 +611,10 @@ ControlServer::Reply SessionManager::handle(const std::vector<std::string> &comm
                 reply.error = "Yeni şifre en az 4 karakter olmalı";
             } else {
                 setPassword(sessionUser(), command[2], reply.error);
-                if (reply.error.empty())
+                if (reply.error.empty()) {
                     say("şifre değiştirildi: %s", sessionUser().c_str());
+                    backupSettings();
+                }
             }
         }
     } else if (name == "status" || name == "login" || name == "unlock" || name == "lock" ||

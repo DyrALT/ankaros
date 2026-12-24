@@ -59,7 +59,7 @@ Repodaki servisler:
 |---|---|---|
 | `syslogd`, `klogd` | `system/services/` | Sistem ve çekirdek günlüğü, `/var/log/messages` |
 | `seedrng` | `system/services/` | Rastgele sayı üretecini besler |
-| `veri` | `system/services/`, `system/scripts/veri-diski` | Veri diskini `/var/lib/ankaros`'a bağlar, yeni ve boşsa biçimlendirir ([karar 0017](kararlar/0017-veri-diski.md)) |
+| `veri` | `system/services/`, `system/scripts/veri-diski` | Veri diskini `/var/lib/ankaros`'a bağlar, yeni ve boşsa biçimlendirir ([karar 0017](kararlar/0017-veri-diski.md)). Sistem yenilenmişse şifreyi ve ağ ayarlarını geri yükler ([karar 0028](kararlar/0028-ayarlarin-yedegi.md)) |
 | `udev` | `system/services/` | Aygıt yöneticisi |
 | `ankaros-network` | `system/services/` | Kablolu ağ: DHCP ya da statik IP ([ag.md](ag.md)) |
 | `ankaros-disks` | `system/services/` | USB bellekler ve SD kartlar ([dosyalar.md](dosyalar.md)) |

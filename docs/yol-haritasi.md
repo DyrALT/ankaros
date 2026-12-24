@@ -101,4 +101,5 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 - [x] Uygulama mağazası ve ilk açılış ekranı ([paket-merkezi.md](paket-merkezi.md), [karar 0026](kararlar/0026-magaza.md))
 - [x] Dosyaları uygun uygulamayla açma, USB bellekler, arşivler
 - [x] Günlük pürüzler: açılış göstergesi, Türkçe harfe duyarsız arama, Çince/Japonca/Korece ve emoji yazı tipleri
-- [ ] Kurulu sistemi güncelleme
+- [x] Şifre, ağlar ve otomatik giriş sistem güncellenince korunuyor ([karar 0028](kararlar/0028-ayarlarin-yedegi.md))
+- [ ] Diske kurulmuş sistemi güncelleme
