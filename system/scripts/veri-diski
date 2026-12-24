@@ -41,12 +41,14 @@ part_name() { sed -n 's/^PARTNAME=//p' "$1/uevent" 2>/dev/null; }
 root=$(readlink -f "/sys/dev/block/$(mountpoint -d /)")
 device=""
 if [ -e "$root/partition" ]; then
-  if [ "$(part_name "$root")" = ankaros-kok ]; then
-    for part in "$(dirname "$root")"/*/partition; do
-      part=$(dirname "$part")
-      [ "$(part_name "$part")" = "$LABEL" ] && device="/dev/$(basename "$part")"
-    done
-  fi
+  case "$(part_name "$root")" in
+    ankaros-kok-[ab]) # iki sistem bölümü, tek veri bölümü (karar 0029)
+      for part in "$(dirname "$root")"/*/partition; do
+        part=$(dirname "$part")
+        [ "$(part_name "$part")" = "$LABEL" ] && device="/dev/$(basename "$part")"
+      done
+      ;;
+  esac
   if [ -z "$device" ]; then
     log "bu diskte veri bölümü yok, $MOUNTPOINT kök dosya sisteminde"
     mkdir -p "$MOUNTPOINT"

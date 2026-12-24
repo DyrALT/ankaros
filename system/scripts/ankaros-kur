@@ -7,12 +7,13 @@
 #
 # SEÇİLEN DİSKTEKİ HER ŞEY SİLİNİR. Açılışın yapıldığı disk ve kullanımda olan (bağlı) diskler
 # listelenmez. Kurulan diskin bölümleri:
-#   1 ankaros-efi   FAT32, 256 MB: GRUB ve çekirdek
-#   2 ankaros-kok   ext4, 4 GB: sistem
-#   3 ankaros-veri  ext4, kalanı: uygulamalar ve katmanlar (karar 0017)
+#   1 ankaros-efi    FAT32, 256 MB: GRUB
+#   2 ankaros-kok-a  ext4, 3 GB: sistem
+#   3 ankaros-kok-b  3 GB, boş: güncellemenin yazılacağı ikinci sistem bölümü (karar 0029)
+#   4 ankaros-veri   ext4, kalanı: uygulamalar ve katmanlar (karar 0017)
 set -eu
 EFI_MB=256
-ROOT_MB=4096
+ROOT_MB=3072
 MIN_MB=12000
 TARGET=/run/ankaros-kur
 SYS="${ANKAROS_SYS:-/sys}"
@@ -87,7 +88,8 @@ install_to() {
   disk="$1"
   efi=$(partition "$disk" 1)
   root=$(partition "$disk" 2)
-  data=$(partition "$disk" 3)
+  spare=$(partition "$disk" 3)
+  data=$(partition "$disk" 4)
   source_efi=$(partition "$(disk_of "$(root_device)")" 1)
   [ -b "$source_efi" ] || fail "kurulum diskinin EFI bölümü bulunamadı ($source_efi)"
   trap cleanup EXIT
@@ -96,20 +98,23 @@ install_to() {
   echo "[1/4] Disk bölünüyor"
   sgdisk --zap-all "/dev/$disk" >/dev/null 2>&1 || true # bozuk bir tablo hata verse de silinir
   sgdisk -n "1:0:+${EFI_MB}M" -t 1:ef00 -c 1:ankaros-efi \
-    -n "2:0:+${ROOT_MB}M" -t 2:8300 -c 2:ankaros-kok \
-    -n 3:0:0 -t 3:8300 -c 3:ankaros-veri "/dev/$disk" >/dev/null || fail "disk bölünemedi"
+    -n "2:0:+${ROOT_MB}M" -t 2:8300 -c 2:ankaros-kok-a \
+    -n "3:0:+${ROOT_MB}M" -t 3:8300 -c 3:ankaros-kok-b \
+    -n 4:0:0 -t 4:8300 -c 4:ankaros-veri "/dev/$disk" >/dev/null || fail "disk bölünemedi"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     is_partition "$data" ankaros-veri && break
     sleep 1
   done
   # Çekirdek eski tabloda kalmış olabilir: adlar yeni tablodan gelmiyorsa biçimlendirilmez
-  { is_partition "$efi" ankaros-efi && is_partition "$root" ankaros-kok && is_partition "$data" ankaros-veri; } \
+  { is_partition "$efi" ankaros-efi && is_partition "$root" ankaros-kok-a \
+    && is_partition "$spare" ankaros-kok-b && is_partition "$data" ankaros-veri; } \
     || fail "yeni bölümler görünmüyor, bilgisayarı yeniden başlatıp bir daha deneyin"
 
   echo "[2/4] Biçimlendiriliyor"
   # Türkçe dil ayarında kod sayfası uyarısı verir, zararsız
   LC_ALL=C mkfs.fat -F 32 -n ANKAROS "$efi" >/dev/null 2>&1 || fail "EFI bölümü biçimlendirilemedi"
   mkfs.ext4 -q -F -L ankaros-kok "$root"
+  mkfs.ext4 -q -F -L ankaros-kok "$spare" # eski bir sistemin kalıntısı açılabilir sanılmasın
   mkfs.ext4 -q -F -L ankaros-veri "$data"
 
   echo "[3/4] Sistem kopyalanıyor (birkaç dakika sürebilir)"
@@ -131,11 +136,15 @@ install_to() {
   mount -o ro "$source_efi" "$TARGET/kaynak"
   mount "$efi" "$TARGET/kok/boot"
   cp -r "$TARGET/kaynak/." "$TARGET/kok/boot/"
-  # Kök bölüm kendi numarasıyla aranır: takılı başka bir ankaros diskiyle karışmaz
-  id=$(sgdisk -i 2 "/dev/$disk" | sed -n 's/^Partition unique GUID: *//p')
-  [ -n "$id" ] || fail "kök bölümün numarası okunamadı"
-  sed "s/@KOK@/$id/" "$TARGET/kaynak/EFI/BOOT/kurulu.cfg" > "$TARGET/kok/boot/EFI/BOOT/grub.cfg"
+  # Kök bölümler kendi numaralarıyla aranır: takılı başka bir ankaros diskiyle karışmaz
+  id_a=$(sgdisk -i 2 "/dev/$disk" | sed -n 's/^Partition unique GUID: *//p')
+  id_b=$(sgdisk -i 3 "/dev/$disk" | sed -n 's/^Partition unique GUID: *//p')
+  { [ -n "$id_a" ] && [ -n "$id_b" ]; } || fail "kök bölümlerin numarası okunamadı"
+  sed -e "s/@KOK_A@/$id_a/" -e "s/@KOK_B@/$id_b/" "$TARGET/kaynak/EFI/BOOT/kurulu.cfg" > "$TARGET/kok/boot/EFI/BOOT/grub.cfg"
   rm -f "$TARGET/kok/boot/EFI/BOOT/kurulu.cfg"
+  # GRUB'ın ayar dosyası tam 1024 bayttır (ankaros-guncelle)
+  { printf '# GRUB Environment Block\nyuva=a\n'; head -c 1024 /dev/zero | tr '\0' '#'; } | head -c 1024 \
+    > "$TARGET/kok/boot/EFI/BOOT/grubenv"
   umount "$TARGET/kaynak"
   sync
   cleanup

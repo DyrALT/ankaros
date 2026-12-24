@@ -12,6 +12,7 @@
 | [dosyalar.md](dosyalar.md) | Dosyalar uygulaması: dosya işlemleri, çöp kutusu, dosya türleri, kısayollar |
 | [windows.md](windows.md) | Windows programları: Wine katmanı, `ankaros-windows` |
 | [kurulum.md](kurulum.md) | USB'den deneme ve diske kurulum: `ankaros-kurulum.img` |
+| [guncelleme.md](guncelleme.md) | Diske kurulu sistemi güncelleme, geri dönme ve güncelleme paketi |
 | [xwayland.md](xwayland.md) | X11 uygulamaları: Xwayland, xwayland-satellite, ankaros-x11 |
 | [wayland-protokolleri.md](wayland-protokolleri.md) | Compositor'ın sunduğu protokoller, sınırları, eklenmeyenler |
 | [pencere-yonetimi.md](pencere-yonetimi.md) | Pencere taşıma, boyutlandırma, yaslama, Alt+Tab ve kısayollar |

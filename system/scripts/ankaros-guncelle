@@ -1,0 +1,239 @@
+#!/bin/sh
+# ankaros-guncelle: diske kurulu ankaros'u günceller (docs/guncelleme.md, karar 0029). root ister.
+#
+#   ankaros-guncelle durum          çalışan ve öteki sistem bölümü, "ad=değer" satırları
+#   ankaros-guncelle kur BİLDİRİM   indirilmiş güncellemeyi boştaki sistem bölümüne yazar. Bildirimin
+#                                   yanında imzası (BİLDİRİM.imza) ve içinde adı yazan imaj bulunmalı.
+#   ankaros-guncelle geri-don       sonraki açılışta öteki bölümdeki sürümü açar
+#   ankaros-guncelle acilis         her açılışta (guncelleme servisi): ilk kez açılan sürümü masaüstü ya da
+#                                   giriş ekranı gelince kalıcı yapar, gelmezse eskisine döner
+#
+# Diskte iki sistem bölümü (yuva) vardır, çalışana hiç yazılmaz. Yeni yazılan yuva bir kez denenir: GRUB
+# denemeyi açmadan önce siler, sürüm kendini kalıcı yapamadan bilgisayar yeniden başlarsa eskisi açılır.
+set -u
+umask 077
+SYS="${ANKAROS_SYS:-/sys}" # bunlar yalnızca testler için değiştirilir
+DEV="${ANKAROS_DEV:-/dev}"
+CMDLINE="${ANKAROS_CMDLINE:-/proc/cmdline}"
+WORK="${ANKAROS_CALISMA:-/run/ankaros-guncelle}"
+STATE="${ANKAROS_DURUM:-/var/lib/ankaros/guncelleme}"
+KEYS="${ANKAROS_ANAHTARLAR:-/usr/share/ankaros/guncelleme-anahtarlari}"
+RELEASE="${ANKAROS_RELEASE:-/usr/lib/os-release}"
+BOOT_LIMIT="${ANKAROS_ACILIS_SURESI:-300}" # yeni sürümün masaüstüne ulaşması için saniye
+ENV_FILE="$WORK/efi/EFI/BOOT/grubenv"
+
+log() { echo "ankaros-guncelle: $*"; }
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+cleanup() {
+  umount "$WORK/efi" 2>/dev/null
+  umount "$WORK/oteki" 2>/dev/null
+  return 0
+}
+
+part_name() { sed -n 's/^PARTNAME=//p' "$1/uevent" 2>/dev/null; }
+
+# Kökün diskindeki bölümün aygıtı, yalnızca o diske bakılır
+partition() {
+  for part in "$DISK"/*/partition; do
+    part=$(dirname "$part")
+    [ "$(part_name "$part")" = "$1" ] && echo "$DEV/$(basename "$part")" && return
+  done
+  return 1
+}
+
+# DISK, SLOT (a, b) ve OTHER. Kök, ankaros-kur'un hazırladığı bir sistem bölümü değilse başarısız olur.
+find_slots() {
+  root=$(readlink -f "$SYS/dev/block/$(mountpoint -d /)") || return 1
+  DISK=$(dirname "$root")
+  case "$(part_name "$root")" in
+    ankaros-kok-a) SLOT=a OTHER=b ;;
+    ankaros-kok-b) SLOT=b OTHER=a ;;
+    *) return 1 ;;
+  esac
+  OTHER_DEVICE=$(partition "ankaros-kok-$OTHER") && EFI_DEVICE=$(partition ankaros-efi)
+}
+
+# GRUB'ın ayar dosyası (grubenv). Tam 1024 bayttır, GRUB da bizim gibi yerinde değiştirir: anlamlı satırlar
+# ilk sektörde kaldığı için elektrik kesilse bile ya eskisi ya yenisi okunur.
+#   yuva    kalıcı sistem bölümü
+#   deneme  sonraki açılışta bir kez denenecek bölüm, GRUB açmadan önce siler
+#   aday    denenen bölüm, sonucu belli olunca silinir
+#   yarim   yazılmakta olan bölüm, içindeki sistem açılamaz
+open_env() { mkdir -p "$WORK/efi" && mount -t vfat "$EFI_DEVICE" "$WORK/efi" && [ -f "$ENV_FILE" ]; }
+env_get() { sed -n "s/^$1=//p" "$ENV_FILE"; }
+env_set() { # ad değer [ad değer]... Boş değer satırı siler.
+  lines=$(sed -e '/^#/d' -e '/^$/d' "$ENV_FILE")
+  while [ $# -ge 2 ]; do
+    lines=$(echo "$lines" | sed "/^$1=/d")
+    [ -z "$2" ] || lines="$lines
+$1=$2"
+    shift 2
+  done
+  {
+    echo "# GRUB Environment Block"
+    echo "$lines" | sed '/^$/d'
+    head -c 1024 /dev/zero | tr '\0' '#'
+  } | head -c 1024 > "$WORK/grubenv"
+  dd if="$WORK/grubenv" of="$ENV_FILE" bs=1024 conv=notrunc,fsync 2>/dev/null
+}
+
+version_of() { sed -n 's/^VERSION_ID=//p' "$1" 2>/dev/null | tr -d '"'; }
+
+# Öteki bölümdeki sistemin sürümü. Bölüm boşsa ya da yarım kaldıysa boş döner.
+other_version() {
+  [ "$(env_get yarim)" != "$OTHER" ] || return 0
+  mkdir -p "$WORK/oteki"
+  mount -t ext4 -o ro,nosuid,nodev,noexec "$OTHER_DEVICE" "$WORK/oteki" 2>/dev/null || return 0
+  version_of "$WORK/oteki/usr/lib/os-release"
+  umount "$WORK/oteki"
+}
+
+# "ad = değer" satırlarından ilki
+field() { sed -n "s/^$1 *= *//p" "$WORK/bildirim" | head -n 1; }
+number() { case "$1" in "" | *[!0-9]*) return 1 ;; esac; }
+
+# $1, $2'den yeni bir sürüm mü (X.Y.Z)
+newer() {
+  awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+    for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0)
+    exit 1 }'
+}
+
+verify_signature() {
+  for key in "$KEYS"/*.pem; do
+    [ -f "$key" ] || continue
+    openssl pkeyutl -verify -pubin -inkey "$key" -rawin -in "$WORK/bildirim" -sigfile "$WORK/imza" \
+      >/dev/null 2>&1 && return
+  done
+  return 1
+}
+
+# Açılışta denenecek bölümü hazırlar
+arm() { env_set yarim "" aday "$OTHER" deneme "$OTHER"; }
+
+install_update() {
+  source=$(dirname "$1")
+  # Kopyası denetlenir ve kullanılır: denetimden sonra değiştirilen bir dosya işe yaramaz
+  { cat "$1" > "$WORK/bildirim" && cat "$1.imza" > "$WORK/imza"; } 2>/dev/null || fail "güncelleme dosyaları okunamadı"
+  verify_signature || fail "güncellemenin imzası geçersiz"
+  version=$(field surum) file=$(field dosya) sum=$(field ozet) size=$(field acik_boyut) raw_sum=$(field acik_ozet)
+  [ "$(field mimari)" = "$(uname -m)" ] || fail "bu güncelleme başka bir işlemci mimarisi için"
+  case "$file" in "" | */* | .*) fail "güncelleme bildirimi bozuk" ;; esac
+  number "$size" && [ -n "$raw_sum" ] || fail "güncelleme bildirimi bozuk"
+  current=$(version_of "$RELEASE")
+  newer "$version" "$current" || fail "$version, çalışan sürümden ($current) yeni değil"
+  room=$(($(cat "$SYS/class/block/$(basename "$OTHER_DEVICE")/size") * 512))
+  [ "$size" -le "$room" ] || fail "güncelleme sistem bölümüne sığmıyor"
+  [ "$(sha256sum < "$source/$file" | cut -d ' ' -f 1)" = "$sum" ] || fail "indirilen dosya bozuk"
+
+  log "$version, $OTHER bölümüne yazılıyor"
+  env_set deneme "" aday "" yarim "$OTHER" || fail "önyükleyici ayarı yazılamadı"
+  zstd -dcq < "$source/$file" | dd of="$OTHER_DEVICE" bs=4194304 conv=notrunc,fsync 2>/dev/null
+  # Diskten geri okunup denetlenir: önbellekteki değil, gerçekten yazılan
+  echo 3 > "${ANKAROS_ONBELLEK:-/proc/sys/vm/drop_caches}"
+  [ "$(head -c "$size" "$OTHER_DEVICE" | sha256sum | cut -d ' ' -f 1)" = "$raw_sum" ] \
+    || fail "sistem bölümüne yazılamadı"
+  e2fsck -fp "$OTHER_DEVICE" >/dev/null 2>&1
+  { [ $? -le 1 ] && resize2fs "$OTHER_DEVICE" >/dev/null 2>&1; } || fail "sistem bölümü hazırlanamadı"
+  rm -f "$STATE/acilamadi"
+  arm || fail "önyükleyici ayarı yazılamadı"
+  sync
+  log "$version hazır, yeniden başlatınca açılacak"
+}
+
+go_back() {
+  version=$(other_version)
+  [ -n "$version" ] || fail "öteki sistem bölümünde açılabilecek bir sürüm yok"
+  # O sistemin /etc'si eski: işareti silinince şifre ve ağlar yedekten geri gelir (karar 0028)
+  { mount -t ext4 "$OTHER_DEVICE" "$WORK/oteki" && rm -f "$WORK/oteki/etc/ankaros/ayarlar-esitlendi" \
+    && umount "$WORK/oteki"; } || fail "öteki sistem bölümü hazırlanamadı"
+  rm -f "$STATE/acilamadi"
+  arm || fail "önyükleyici ayarı yazılamadı"
+  sync
+  log "$version yeniden başlatınca açılacak"
+}
+
+# Masaüstü ya da giriş ekranı çizildi ve compositor 15 saniyedir ayakta mı
+healthy() {
+  ankarosctl boot | grep -q "◆ \(masaüstü\|giriş ekranı\)" || return 1
+  before=$(pidof ankaros-compositor) && sleep "${ANKAROS_BEKLEME:-15}" \
+    && [ "$(pidof ankaros-compositor)" = "$before" ]
+}
+
+boot_check() {
+  candidate=$(env_get aday)
+  [ -n "$candidate" ] || return 0
+  if [ "$candidate" != "$SLOT" ]; then
+    # Aday açılıp kalıcı olamadan eski sürüme dönülmüş
+    version=$(other_version)
+    mkdir -p "$STATE"
+    echo "$version" > "$STATE/acilamadi"
+    env_set aday "" deneme ""
+    log "$version açılamadı, eski sürüme dönüldü"
+    return 0
+  fi
+  # Beklerken durum sorulabilsin
+  cleanup
+  flock -u 9
+  deadline=$(($(date +%s) + BOOT_LIMIT))
+  until healthy; do
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      log "masaüstü açılmadı, eski sürüme dönülüyor"
+      ankarosctl reboot
+      return 1
+    fi
+    sleep 1
+  done
+  flock 9
+  { open_env && env_set yuva "$SLOT" aday "" deneme ""; } || fail "önyükleyici ayarı yazılamadı"
+  log "$(version_of "$RELEASE") artık kalıcı ($SLOT bölümü)"
+}
+
+[ "$(id -u)" = 0 ] || fail "root yetkisi gerekir"
+command="${1:-}"
+case "$command" in
+  durum | geri-don | acilis) [ $# -eq 1 ] || command="" ;;
+  kur) [ $# -eq 2 ] || command="" ;;
+  *) command="" ;;
+esac
+[ -n "$command" ] || fail "kullanım: ankaros-guncelle durum | kur BİLDİRİM | geri-don | acilis"
+
+if ! find_slots || ! grep -q "ankaros.yuva=" "$CMDLINE"; then
+  # Sanal makineye doğrudan verilen imaj, kurulum diskinden denenen sistem
+  case "$command" in
+    durum) echo "destek=hayir"; echo "surum=$(version_of "$RELEASE")"; exit 0 ;;
+    acilis) exit 0 ;;
+    *) fail "ankaros bu bilgisayarın diskine kurulu değil, buradan güncellenemez" ;;
+  esac
+fi
+
+mkdir -p "$WORK" || exit 1
+exec 9> "$WORK/kilit"
+if [ "$command" = acilis ]; then flock 9; else flock -n 9 || fail "başka bir güncelleme işlemi sürüyor"; fi
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+cleanup
+open_env || fail "önyükleyici bölümü açılamadı"
+case "$command" in
+  kur | geri-don)
+    # Öteki bölüm şimdi geri dönülecek sürümdür, bozulmamalı
+    [ "$(env_get aday)" != "$SLOT" ] || fail "yeni sürüm denetleniyor, birkaç dakika sonra yeniden deneyin"
+    ;;
+esac
+case "$command" in
+  durum)
+    echo "destek=evet"
+    echo "surum=$(version_of "$RELEASE")"
+    echo "yuva=$SLOT"
+    echo "oteki=$(other_version)"
+    echo "bekleyen=$([ "$(env_get deneme)" != "$OTHER" ] || echo evet)"
+    echo "acilamadi=$(cat "$STATE/acilamadi" 2>/dev/null)"
+    ;;
+  kur) install_update "$2" ;;
+  geri-don) go_back ;;
+  acilis) boot_check ;;
+esac

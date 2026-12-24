@@ -9,6 +9,14 @@
 2. Yeniden açılır, menüden "kur" seçilir, sorular klavyeden cevaplanır.
 3. USB bellek çıkarılır, sistem NVMe diskten açılır, masaüstü beklenir.
 
+--guncelleme ile kurulu sistemin güncellenmesi de denenir (docs/guncelleme.md). Aynı imajdan sürümü değiştirilmiş
+üç paket hazırlanır, o an oluşturulan bir anahtarla imzalanır:
+
+4. Masaüstüne ulaşan sürüm öteki sistem bölümünden açılır ve kalıcı olur, şifre korunur.
+5. "geri-don" ile önceki sürüm açılır, sonra yeniden yenisine geçilir.
+6. Çekirdeği olmayan, init'i olmayan ve compositor'ı olmayan sürümlerin her birinde çalışan sürüme dönülür.
+7. İmaj yazılırken elektrik kesilir: çalışan sürüm yine açılır, yarım kalan bölüm seçilemez.
+
 Ekran görüntüleri ve seri konsol günlükleri --out klasörüne yazılır. Yalnızca bilgisayarın kendi
 mimarisindeki imajla hızlıdır (HVF, KVM).
 """
@@ -46,7 +54,7 @@ PASSWORD = "kurulum7"  # kurulumda seçilen şifre
 class Machine:
     """UEFI'li bir bilgisayar: NVMe disk, USB klavye ve isteğe bağlı USB bellek. virtio aygıtı yoktur."""
 
-    def __init__(self, args, name, disk, usb=None):
+    def __init__(self, args, name, disk, usb=None, packages=None):
         self.work = tempfile.mkdtemp(prefix="ankaros-kurulum-")
         self.serial = os.path.join(self.work, "serial.sock")
         self.qmp = os.path.join(self.work, "qmp.sock")
@@ -61,6 +69,9 @@ class Machine:
             # -snapshot yerine: USB bellekteki değişiklikler atılır, NVMe'dekiler kalır
             drives += ["-drive", f"file={usb},if=none,id=usb,format=raw,snapshot=on,file.locking=off",
                        "-device", "usb-storage,drive=usb,bootindex=0"]
+        if packages:
+            drives += ["-drive", f"file={packages},if=none,id=paket,format=raw,readonly=on,file.locking=off",
+                       "-device", "usb-storage,drive=paket"]
         self.process = subprocess.Popen([
             f"qemu-system-{args.arch}", *machine, "-accel", accel, "-cpu", "max" if accel == "tcg" else "host",
             "-smp", "4", "-m", "2G", "-display", "none",
@@ -95,10 +106,10 @@ class Machine:
                 return True
         return False
 
-    def command(self, text):
+    def command(self, text, seconds=20):
         """Seri konsolda root olarak çalıştırır, çıktısını döner."""
         self.console.sendall(f"{text}; echo BIT''TI\n".encode())
-        return qt.capture(self.console, b"BITTI", 20, self.log).decode(errors="replace")
+        return qt.capture(self.console, b"BITTI", seconds, self.log).decode(errors="replace")
 
     def stop(self):
         self.process.kill()
@@ -117,10 +128,147 @@ def allocated(disk):
     return os.stat(disk).st_blocks
 
 
+# Denenecek sürümler: adı, bozukluğu (imajdan silinen dosya) ve beklenen sonuç
+BROKEN = [("9.1.0", "cekirdek", "/boot/@"), ("9.2.0", "init", "/usr/sbin/ankaros-init"),
+          ("9.3.0", "masaustu", "/usr/bin/ankaros-compositor")]
+
+
+def e2fs(*command):
+    """e2fsprogs komutları. macOS'ta yok, derleme makinesinde (OrbStack) çalıştırılır."""
+    prefix = ["orb", "-m", "ankaros-build"] if platform.system() == "Darwin" else []
+    subprocess.run([*prefix, f"/usr/sbin/{command[0]}", *command[1:]], check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+
+def make_packages(args):
+    """İmajın sürümü ve bozukluğu değişik kopyalarından imzalı paketler, hepsi bir ext4 imajında."""
+    args.out = os.path.abspath(args.out)
+    folder = os.path.join(args.out, "paketler")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    script = os.path.join(HERE, "guncelleme-paketi.sh")
+    key = os.path.join(args.out, "deneme-anahtari")
+    for path in (key, key + ".pub.pem"):
+        if os.path.exists(path):
+            os.remove(path)
+    subprocess.run([script, "--anahtar-olustur", key], check=True, stdout=subprocess.DEVNULL)
+    shutil.copy(key + ".pub.pem", folder)
+    kernel = "bzImage" if args.arch == "x86_64" else "Image"
+    for version, _, broken in [("9.0.0", "", "")] + BROKEN:
+        with tempfile.TemporaryDirectory(dir=args.out) as work:
+            image = os.path.join(work, "rootfs.ext4")
+            shutil.copyfile(os.path.join(args.images, "rootfs.ext4"), image)
+            release = os.path.join(work, "os-release")
+            with open(release, "w") as file:
+                file.write(f'NAME="ankaros"\nID=ankaros\nPRETTY_NAME="ankaros {version}"\nVERSION_ID={version}\n')
+            # Masaüstünün beklenme süresi kısaltılır (gerçekte 5 dakika)
+            service = os.path.join(work, "guncelleme.service")
+            with open(os.path.join(HERE, "../system/services/guncelleme.service")) as source, open(service, "w") as file:
+                file.write(source.read() + "environment = ANKAROS_ACILIS_SURESI=60\n")
+            target = "/etc/ankaros/services/guncelleme.service"
+            commands = (f"rm /usr/lib/os-release\nwrite {release} /usr/lib/os-release\n"
+                        f"rm {target}\nwrite {service} {target}\n")
+            if broken:
+                commands += f"rm {broken.replace('@', kernel)}\n"
+            script_file = os.path.join(work, "komutlar")
+            with open(script_file, "w") as file:
+                file.write(commands)
+            e2fs("debugfs", "-w", "-f", script_file, image)
+            env = dict(os.environ, IMAGES=work, SURUM=version, MIMARI=args.arch, SIKISTIRMA="1")
+            subprocess.run([script, folder, "--anahtar", key], check=True, env=env, stdout=subprocess.DEVNULL)
+    disk = os.path.join(args.out, "paketler.img")
+    if os.path.exists(disk):
+        os.remove(disk)
+    e2fs("mke2fs", "-q", "-t", "ext4", "-d", folder, disk, "2G")
+    return disk
+
+
+def update_tests(args, disk):
+    packages = make_packages(args)
+
+    def boot(name):
+        machine = Machine(args, name, disk, packages=packages)
+        check(f"{name}: açıldı", machine.wait("login:", args.timeout))
+        login(machine)
+        return machine
+
+    def login(machine):
+        check("şifre korunmuş", qt.login_as_root(machine.console, machine.log, PASSWORD))
+
+    def status(machine):
+        """durum satırları, yeni açılan sürümün denetimi bitince"""
+        for _ in range(40):
+            text = machine.command("ankarosctl status | grep guncelleme; ankaros-guncelle durum")
+            if "destek=evet" in text and "çalışıyor" not in text and "başlatılıyor" not in text:
+                return text
+            machine.pause(3)
+        return text
+
+    def prepare(machine):
+        # Anahtar her sistem bölümüne ayrıca konur, gerçekte imajın içindedir
+        machine.command("mkdir -p /tmp/p /usr/share/ankaros/guncelleme-anahtarlari; mount -o ro /dev/sda /tmp/p; "
+                        "cp /tmp/p/*.pub.pem /usr/share/ankaros/guncelleme-anahtarlari/")
+
+    def install(machine, version):
+        prepare(machine)
+        text = machine.command(f"ankaros-guncelle kur /tmp/p/ankaros-{version}-{args.arch}.guncelleme", 180)
+        check(f"{version} yazıldı", "yeniden başlatınca açılacak" in text)
+        machine.command("umount /tmp/p")
+
+    def restart(machine):
+        """Aynı makinede yeniden başlatır: önyükleyicinin yazdıkları da gerçek olsun"""
+        machine.console.sendall(b"ankarosctl reboot\n")
+        check("yeniden başladı", machine.wait("login:", args.timeout))
+        login(machine)
+
+    machine = boot("4-guncelle")
+    install(machine, "9.0.0")
+    restart(machine)
+    text = status(machine)
+    check("9.0.0 ikinci bölümden açıldı", "surum=9.0.0" in text and "yuva=b" in text)
+    check("9.0.0 kalıcı oldu", "yuva=b" in machine.command("mkdir -p /tmp/e; mount /dev/nvme0n1p1 /tmp/e; "
+                                                           "head -n 5 /tmp/e/EFI/BOOT/grubenv; umount /tmp/e"))
+    check("güncelleme sonrası giriş ekranı", machine.desktop(args.timeout) or
+          "greeter" in machine.command("ankarosctl session status"))
+    machine.shot("-sonra")
+    machine.command("ankaros-guncelle geri-don")
+    restart(machine)
+    text = status(machine)
+    check("önceki sürüme dönüldü", "yuva=a" in text and "surum=9.0.0" not in text and "oteki=9.0.0" in text)
+    machine.command("ankaros-guncelle geri-don")
+    restart(machine)
+    check("yeniden 9.0.0", "surum=9.0.0" in status(machine))
+    for version, what, _ in BROKEN:
+        install(machine, version)
+        machine.console.sendall(b"ankarosctl reboot\n")
+        # Bozuk sürüm seri konsola giriş istemi getirebilir (compositor yoksa): eski sürüme dönülmesi beklenir
+        deadline = time.time() + args.timeout + 90
+        text = ""
+        while time.time() < deadline and f"acilamadi={version}" not in text:
+            if machine.wait("login:", max(1, deadline - time.time())) and \
+                    qt.login_as_root(machine.console, machine.log, PASSWORD):
+                text = machine.command("ankaros-guncelle durum")
+        check(f"{what} bozuk: 9.0.0'a dönüldü", "surum=9.0.0" in text and f"acilamadi={version}" in text)
+
+    prepare(machine)
+    machine.console.sendall(f"ankaros-guncelle kur /tmp/p/ankaros-9.1.0-{args.arch}.guncelleme\n".encode())
+    check("yazma başladı", machine.wait("bölümüne yazılıyor", 60))
+    machine.pause(0.5)
+    machine.stop()
+    machine = boot("5-elektrik")
+    text = status(machine)
+    check("elektrik kesilince 9.0.0 açıldı", "surum=9.0.0" in text and "oteki=\r\n" in text)
+    check("yarım bölüme dönülemez", "açılabilecek bir sürüm yok" in machine.command("ankaros-guncelle geri-don"))
+    return machine
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--images", default=os.environ.get("IMAGES", qt.default_images()))
     parser.add_argument("--out", required=True, help="ekran görüntüleri ve günlükler")
+    parser.add_argument("--guncelleme", action="store_true", help="kurulu sistemi güncellemeyi de dene")
+    parser.add_argument("--kurulu", metavar="DİSK", help="1-3. adımlar yerine kurulmuş bir diskin kopyasıyla başla "
+                        "(--out klasöründeki kurulu.qcow2), yalnızca güncellemeyi dene")
     parser.add_argument("--timeout", type=float, default=120, help="her açılış için en çok bekleme (saniye)")
     args = parser.parse_args()
     args.arch = qt.machine_settings(args.images)["arch"]
@@ -129,9 +277,16 @@ def main():
     disk = os.path.join(args.out, "nvme.qcow2")
     if os.path.exists(disk):
         os.remove(disk)
-    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "16G"], check=True)
+    if args.kurulu:
+        shutil.copyfile(args.kurulu, disk)
+    else:
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", disk, "16G"], check=True)
     machine = None
     try:
+        if args.kurulu:
+            machine = update_tests(args, disk)
+            print("Güncelleme testi geçti")
+            return 0
         empty = allocated(disk)
         machine = Machine(args, "1-dene", disk, usb)
         check("kurulum menüsü", machine.wait("ankaros'u dene", args.timeout))
@@ -174,7 +329,13 @@ def main():
         mounts = machine.command("mount | grep nvme")
         check("kök bölüm ikinci bölümde", "/dev/root on / " in mounts or "nvme0n1p2 on / " in machine.command("mount")
               or "259:2" in machine.command("mountpoint -d /"))
-        check("veri bölümü bağlı", "nvme0n1p3 on /var/lib/ankaros" in mounts)
+        check("veri bölümü bağlı", "nvme0n1p4 on /var/lib/ankaros" in mounts)
+        if args.guncelleme:
+            machine.command("ankarosctl poweroff", 5)
+            machine.process.wait(60)
+            machine.stop()
+            shutil.copyfile(disk, os.path.join(args.out, "kurulu.qcow2"))
+            machine = update_tests(args, disk)
     except RuntimeError:
         if machine and machine.process.poll() is None:
             machine.shot("-hata")

@@ -63,6 +63,9 @@ if(ANKAROS_SYSTEM_TESTS)
     endforeach()
     add_test(NAME ayar_yedegi_test COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/ayar_yedegi_test.sh
         ${CMAKE_CURRENT_SOURCE_DIR}/scripts/ayar-yedegi)
+    add_test(NAME guncelleme_test COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/guncelleme_test.sh
+        ${CMAKE_CURRENT_SOURCE_DIR}/scripts/ankaros-guncelle
+        ${CMAKE_CURRENT_SOURCE_DIR}/../scripts/guncelleme-paketi.sh)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
