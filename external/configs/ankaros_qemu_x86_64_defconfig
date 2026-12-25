@@ -35,6 +35,8 @@ BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.7"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="board/qemu/x86_64/linux.config"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ANKAROS_PATH)/board/qemu/linux.fragment"
+# Çekirdek kök dosya sisteminin /boot'unda da durur: diske kurulu sistemde GRUB oradan açar (karar 0029)
+BR2_LINUX_KERNEL_INSTALL_TARGET=y
 BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
 BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF=y
 
@@ -161,6 +163,7 @@ BR2_TARGET_ROOTFS_EXT2_SIZE="768M"
 
 # Kurulum diski (karar 0022): UEFI ile açılan ankaros-kurulum.img ve ankaros-kur'un araçları
 BR2_TARGET_GRUB2=y
+BR2_TARGET_GRUB2_BUILTIN_MODULES_EFI="boot linux ext2 fat part_gpt normal efi_gop test regexp loadenv"
 BR2_TARGET_GRUB2_X86_64_EFI=y
 BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_ANKAROS_PATH)/board/qemu/post-image.sh"
 BR2_PACKAGE_HOST_GENIMAGE=y
@@ -171,3 +174,7 @@ BR2_PACKAGE_DOSFSTOOLS_MKFS_FAT=y
 BR2_PACKAGE_GPTFDISK=y
 BR2_PACKAGE_GPTFDISK_SGDISK=y
 BR2_PACKAGE_KBD=y
+# Sistem güncellemesi (karar 0029): imza denetimi, imajı açma ve bölümü doldurma
+BR2_PACKAGE_LIBOPENSSL_BIN=y
+BR2_PACKAGE_ZSTD=y
+BR2_PACKAGE_E2FSPROGS_RESIZE2FS=y

@@ -4,3 +4,5 @@ description = Seri konsolda giriş
 # arkadaki giriş istemine de giderdi. Orada açılmaz.
 exec = /bin/sh -c 'case "$(cat /sys/class/tty/console/active)" in *tty0) exec tail -f /dev/null ;; esac; exec /sbin/getty -L console 0 vt100'
 restart = always
+# Yenilenen sistemde kullanıcının şifresi veri diskinden gelir (karar 0028), ondan önce imajdaki şifreyle girilmesin
+after = veri

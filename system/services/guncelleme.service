@@ -1,0 +1,5 @@
+# Güncellemeden sonraki ilk açılış: masaüstü gelirse yeni sürüm kalıcı olur, gelmezse eskisine dönülür (karar 0029)
+description = Güncelleme denetimi
+type = oneshot
+exec = /usr/sbin/ankaros-guncelle acilis
+after = veri

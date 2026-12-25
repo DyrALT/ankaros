@@ -36,9 +36,10 @@ sudo dd if=ankaros-kurulum.img of=/dev/sdX bs=4M conv=fsync status=progress
 
 | Bölüm | Biçim | Boyut | İçerik |
 |---|---|---|---|
-| `ankaros-efi` | FAT32 | 256 MB | GRUB ve çekirdek |
-| `ankaros-kok` | ext4 | 4 GB | Sistem ve ev klasörü |
-| `ankaros-veri` | ext4 | kalanı | Uygulamalar ve katmanlar ([karar 0017](kararlar/0017-veri-diski.md)) |
+| `ankaros-efi` | FAT32 | 256 MB | GRUB |
+| `ankaros-kok-a` | ext4 | 3 GB | Sistem ve çekirdek |
+| `ankaros-kok-b` | ext4 | 3 GB | Boş, güncellemenin yazılacağı ikinci sistem bölümü ([guncelleme.md](guncelleme.md)) |
+| `ankaros-veri` | ext4 | kalanı | Ev klasörleri, uygulamalar ve katmanlar ([karar 0017](kararlar/0017-veri-diski.md)) |
 
 Kurulan sistemde kullanıcı `ankaros`'tur, şifresi kurulumda seçilendir ve açılışta sorulur. İkisi de Ayarlar ›
 Kullanıcı'dan değiştirilir. "ankaros'u dene" ile açılan sistemde şifre `ankaros`'tur.
@@ -64,5 +65,4 @@ Baştan sona deneme (dene, kur, kurulu diskten aç):
 - Wi-Fi sürücüleri ve firmware'leri var ama gerçek kartta denenmedi ([docs/ag.md](ag.md)). Kablolu ağda Intel, Realtek ve USB bağdaştırıcı sürücüleri var, firmware isteyenler çalışmayabilir.
 - Ekran kartı hızlandırması yok, masaüstü yazılımla çizilir ve yavaştır.
 - Diskin tamamı kullanılır, başka bir sistemin yanına kurulmaz.
-- Kurulu sistemi güncellemenin yolu henüz yok. Sistem bölümü yenilenirse şifre ve ağ ayarları korunur
-  ([karar 0028](kararlar/0028-ayarlarin-yedegi.md)).
+- Güncellemeler henüz kendiliğinden inmiyor ([guncelleme.md](guncelleme.md)).

@@ -22,6 +22,7 @@ define ANKAROS_SYSTEM_INSTALL_SERVICES
 	$(INSTALL) -D -m 755 $(@D)/scripts/ayar-yedegi $(TARGET_DIR)/usr/libexec/ankaros/ayar-yedegi
 	$(INSTALL) -D -m 755 $(@D)/scripts/kurulum $(TARGET_DIR)/usr/libexec/ankaros/kurulum
 	$(INSTALL) -D -m 755 $(@D)/scripts/ankaros-kur $(TARGET_DIR)/usr/sbin/ankaros-kur
+	$(INSTALL) -D -m 755 $(@D)/scripts/ankaros-guncelle $(TARGET_DIR)/usr/sbin/ankaros-guncelle
 	$(INSTALL) -D -m 755 $(@D)/scripts/masaustu-baslat $(TARGET_DIR)/usr/libexec/ankaros/masaustu-baslat
 	$(INSTALL) -D -m 755 $(@D)/scripts/ag-onceligi $(TARGET_DIR)/usr/share/udhcpc/default.script.d/ag-onceligi
 endef
