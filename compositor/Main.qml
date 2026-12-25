@@ -236,6 +236,7 @@ AnkarosCompositor {
                 packages: Session.greeter ? null : Packages
                 store: Session.greeter ? null : StoreCatalog
                 disks: Session.greeter ? null : Disks
+                updates: Session.greeter ? null : Updates
                 visible: !Session.greeter
                 filesVisible: !Session.greeter
                 windowAt: position => compositor.windowAt(position)

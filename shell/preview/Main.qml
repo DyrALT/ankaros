@@ -25,6 +25,7 @@
 //   --opening            bir uygulama açılıyormuş gibi göster
 //   --launch-failed      açılamayan uygulamanın kartını göster
 //   --usb                USB bellek takılmış gibi göster
+//   --update DURUM       güncelleme bildirimi (ready, failed, updated)
 //   --login              giriş ekranını göster (compositor --login gibi). Şifre: ankaros
 //   --lock               masaüstünü kilitli olarak başla. Şifre: ankaros
 //   --error              giriş ya da kilit ekranını "Şifre yanlış" durumunda göster
@@ -89,6 +90,7 @@ Window {
         store: StoreCatalog
         packages: Packages
         disks: Disks
+        updates: Updates
         firstRunWanted: window.args.includes("--first-run")
         locked: window.args.includes("--lock")
         startMenuOpen: window.args.includes("--launcher")

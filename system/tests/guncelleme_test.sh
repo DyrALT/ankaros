@@ -74,8 +74,8 @@ mkdir -p "$WORK/imaj" "$WORK/paket"
 head -c 20000 /dev/urandom > "$WORK/imaj/rootfs.ext4"
 "$PACKAGE" --anahtar-olustur "$WORK/gizli" >/dev/null 2>&1
 "$PACKAGE" --anahtar-olustur "$WORK/baskasi" >/dev/null 2>&1
-pack() { IMAGES="$WORK/imaj" SURUM="$1" MIMARI="${3:-$(uname -m)}" SIKISTIRMA=1 "$PACKAGE" "$WORK/paket" --anahtar "$2" >/dev/null; }
-manifest() { echo "$WORK/paket/ankaros-$1-${2:-$(uname -m)}.guncelleme"; }
+pack() { IMAGES="$WORK/imaj" SURUM="$1" MIMARI="${3:-$(uname -m)}" SIKISTIRMA=1 "$PACKAGE" "$WORK/paket/$1" --anahtar "$2" >/dev/null; }
+manifest() { echo "$WORK/paket/$1/ankaros-${2:-$(uname -m)}.guncelleme"; }
 pack 0.7.0 "$WORK/gizli"
 NEW=$(manifest 0.7.0)
 
@@ -87,21 +87,24 @@ run kur "$(manifest 0.7.1)"
 check "başkasının imzası kabul edilmez" says "imzası geçersiz"
 cp "$NEW" "$WORK/asil"
 echo "yenilik = x" >> "$NEW"
+run imza "$NEW"
+check "yalnızca imza denetlenir" says "imzası geçersiz"
 run kur "$NEW"
 check "imzadan sonra değişen bildirim kabul edilmez" says "imzası geçersiz"
 cp "$WORK/asil" "$NEW"
+check "doğru imza kabul edilir" run imza "$NEW"
 pack 0.6.0 "$WORK/gizli"
 run kur "$(manifest 0.6.0)"
 check "yeni olmayan sürüm kurulmaz" says "yeni değil"
 pack 0.7.2 "$WORK/gizli" baska
 run kur "$(manifest 0.7.2 baska)"
 check "başka mimari kurulmaz" says "mimarisi"
-cp "$WORK/paket/ankaros-0.7.0-$(uname -m).img.zst" "$WORK/imaj.zst"
-echo bozuk >> "$WORK/paket/ankaros-0.7.0-$(uname -m).img.zst"
+cp "$WORK/paket/0.7.0/ankaros-0.7.0-$(uname -m).img.zst" "$WORK/imaj.zst"
+echo bozuk >> "$WORK/paket/0.7.0/ankaros-0.7.0-$(uname -m).img.zst"
 run kur "$NEW"
 check "bozuk imaj kurulmaz" says "dosya bozuk"
 check "reddedilenler bölüme dokunmaz" env_is deneme ""
-cp "$WORK/imaj.zst" "$WORK/paket/ankaros-0.7.0-$(uname -m).img.zst"
+cp "$WORK/imaj.zst" "$WORK/paket/0.7.0/ankaros-0.7.0-$(uname -m).img.zst"
 
 check "kurulur" run kur "$NEW"
 check "öteki bölüme yazıldı" slot_is disk3 "$WORK/imaj/rootfs.ext4"

@@ -130,6 +130,9 @@ git tag -a v0.5.0 -m "ankaros v0.5.0"
 git push origin v0.5.0
 ```
 
+Release çıkınca kurulu sistemlerin güncellenmesi için imzalı paketler eklenir
+([docs/guncelleme.md](docs/guncelleme.md#yayınlamak)). Gizli anahtar CI'da yoktur, bunu anahtarın sahibi yapar.
+
 Bölüm yoksa ya da etiket `main`'de değilse Release oluşturulmaz. `main`'deki derleme bittiyse
 yayın birkaç dakikada çıkar, önbelleksiz derleme 3-4 saat sürebilir. Bir mimari başarısız olursa Release hiç oluşturulmaz, koşu yeniden başlatılınca var olan Release
 güncellenir.

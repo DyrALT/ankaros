@@ -4,6 +4,7 @@
 #   ankaros-guncelle durum          çalışan ve öteki sistem bölümü, "ad=değer" satırları
 #   ankaros-guncelle kur BİLDİRİM   indirilmiş güncellemeyi boştaki sistem bölümüne yazar. Bildirimin
 #                                   yanında imzası (BİLDİRİM.imza) ve içinde adı yazan imaj bulunmalı.
+#   ankaros-guncelle imza BİLDİRİM  yalnızca imzayı denetler
 #   ankaros-guncelle geri-don       sonraki açılışta öteki bölümdeki sürümü açar
 #   ankaros-guncelle acilis         her açılışta (guncelleme servisi): ilk kez açılan sürümü masaüstü ya da
 #                                   giriş ekranı gelince kalıcı yapar, gelmezse eskisine döner
@@ -115,11 +116,15 @@ verify_signature() {
 # Açılışta denenecek bölümü hazırlar
 arm() { env_set yarim "" aday "$OTHER" deneme "$OTHER"; }
 
-install_update() {
-  source=$(dirname "$1")
-  # Kopyası denetlenir ve kullanılır: denetimden sonra değiştirilen bir dosya işe yaramaz
+# Kopyası denetlenir ve kullanılır: denetimden sonra değiştirilen bir dosya işe yaramaz
+accept_manifest() {
   { cat "$1" > "$WORK/bildirim" && cat "$1.imza" > "$WORK/imza"; } 2>/dev/null || fail "güncelleme dosyaları okunamadı"
   verify_signature || fail "güncellemenin imzası geçersiz"
+}
+
+install_update() {
+  source=$(dirname "$1")
+  accept_manifest "$1"
   version=$(field surum) file=$(field dosya) sum=$(field ozet) size=$(field acik_boyut) raw_sum=$(field acik_ozet)
   [ "$(field mimari)" = "$(uname -m)" ] || fail "bu güncelleme başka bir işlemci mimarisi için"
   case "$file" in "" | */* | .*) fail "güncelleme bildirimi bozuk" ;; esac
@@ -197,10 +202,10 @@ boot_check() {
 command="${1:-}"
 case "$command" in
   durum | geri-don | acilis) [ $# -eq 1 ] || command="" ;;
-  kur) [ $# -eq 2 ] || command="" ;;
+  kur | imza) [ $# -eq 2 ] || command="" ;;
   *) command="" ;;
 esac
-[ -n "$command" ] || fail "kullanım: ankaros-guncelle durum | kur BİLDİRİM | geri-don | acilis"
+[ -n "$command" ] || fail "kullanım: ankaros-guncelle durum | kur BİLDİRİM | imza BİLDİRİM | geri-don | acilis"
 
 if ! find_slots || ! grep -q "ankaros.yuva=" "$CMDLINE"; then
   # Sanal makineye doğrudan verilen imaj, kurulum diskinden denenen sistem
@@ -217,6 +222,10 @@ if [ "$command" = acilis ]; then flock 9; else flock -n 9 || fail "başka bir g�
 trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
 cleanup
+if [ "$command" = imza ]; then
+  accept_manifest "$2"
+  exit 0
+fi
 open_env || fail "önyükleyici bölümü açılamadı"
 case "$command" in
   kur | geri-don)

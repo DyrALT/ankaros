@@ -1,0 +1,53 @@
+#!/bin/sh
+# Güncellemeleri yayın adresinden alır, ankaros-updates çalıştırır (docs/guncelleme.md).
+#
+#   guncelleme-indir denetle      son sürümün bildirimini ve imzasını indirir, imzası doğruysa klasöre koyar
+#   guncelleme-indir indir DOSYA  bildirimde adı geçen imajı indirir, yarım kalmışsa sürdürür
+#
+# Çıkış kodu: 0 tamam, 2 yayına ulaşılamadı, 3 imza geçersiz, 4 yayında güncelleme dosyası yok, 5 disk dolu
+set -u
+umask 077
+STATE=/var/lib/ankaros/guncelleme
+SOURCE=https://github.com/DyrALT/ankaros/releases/latest/download
+NAME="ankaros-$(uname -m).guncelleme"
+PROTOCOL="=https"
+# Denemeler için başka bir adres. Güven adrese değil imzaya dayanır.
+if [ -f /etc/ankaros/guncelleme-adresi ]; then
+  SOURCE=$(head -n 1 /etc/ankaros/guncelleme-adresi)
+  PROTOCOL="=https,http"
+fi
+mkdir -p "$STATE" && cd "$STATE" || exit 5
+
+fetch() { curl -fsSL --proto "$PROTOCOL" --proto-redir "$PROTOCOL" --connect-timeout 20 "$@"; }
+
+case "${1:-}" in
+  denetle)
+    for file in "$NAME" "$NAME.imza"; do
+      fetch --max-time 60 --max-filesize 65536 -o "yeni.${file#"$NAME"}" "$SOURCE/$file"
+      status=$?
+      [ "$status" -ne 22 ] || exit 4
+      [ "$status" -eq 0 ] || exit 2
+    done
+    mv yeni. yeni && mv yeni..imza yeni.imza || exit 5
+    ankaros-guncelle imza "$STATE/yeni" || exit 3
+    # İkisi arasında elektrik kesilirse imza tutmaz, sonraki denetimde düzelir
+    mv yeni.imza "$NAME.imza" && mv yeni "$NAME" || exit 5
+    date +%s > denetlendi
+    ;;
+  indir)
+    file=$2
+    for old in *.img.zst *.img.zst.yarim; do
+      case "$old" in "$file" | "$file.yarim") ;; *) rm -f "$old" ;; esac
+    done
+    [ ! -f "$file" ] || exit 0
+    fetch --speed-limit 1 --speed-time 60 -C - -o "$file.yarim" "$SOURCE/$file"
+    status=$?
+    case "$status" in
+      0) sync && mv "$file.yarim" "$file" ;;
+      23) exit 5 ;;
+      33 | 22) rm -f "$file.yarim"; exit 2 ;; # sürdürülemiyor, baştan indirilecek
+      *) exit 2 ;;
+    esac
+    ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,4 @@
+# Yeni sürümleri denetler, indirir ve boştaki sistem bölümüne kurar (docs/guncelleme.md)
+description = Sistem güncellemeleri
+exec = /usr/sbin/ankaros-updates
+after = veri ankaros-network

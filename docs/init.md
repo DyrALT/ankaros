@@ -63,6 +63,7 @@ Repodaki servisler:
 | `guncelleme` | `system/services/`, `system/scripts/ankaros-guncelle` | Güncellemeden sonraki ilk açılışı denetler ([guncelleme.md](guncelleme.md)) |
 | `udev` | `system/services/` | Aygıt yöneticisi |
 | `ankaros-network` | `system/services/` | Kablolu ağ: DHCP ya da statik IP ([ag.md](ag.md)) |
+| `ankaros-updates` | `system/services/` | Sistem güncellemeleri ([guncelleme.md](guncelleme.md)) |
 | `ankaros-disks` | `system/services/` | USB bellekler ve SD kartlar ([dosyalar.md](dosyalar.md)) |
 | `getty` | `system/services/` | Seri konsolda giriş istemi |
 | `ankaros-session` | `system/services/` | Oturum yöneticisi: giriş ekranı ya da masaüstü ([oturum.md](oturum.md)) |
