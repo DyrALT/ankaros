@@ -40,6 +40,8 @@ Item {
     property var store: null
     // USB bellekler (Ankaros.System'deki Disks)
     property var disks: null
+    // Sistem güncellemeleri: Updates (Ankaros.System)
+    property var updates: null
     // Seçim ekranı açık mı. Ağ ayarları açılınca bağlantı gelene kadar kapanır.
     readonly property bool firstRunVisible: firstRunWanted && !waitingForNetwork
     property bool firstRunWanted: false
@@ -204,7 +206,7 @@ Item {
     function shellAt(position) {
         if (switcher.visible || root.locked || firstRunVisible || desktopFiles.busy)
             return true;
-        for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu, diskCards, launchCards]) {
+        for (const item of [taskBar, startMenu, calendar, quickSettings, desktopMenu, diskCards, launchCards, updateCards]) {
             if (item.visible && item.contains(item.mapFromItem(null, position)))
                 return true;
         }
@@ -241,6 +243,7 @@ Item {
             store: root.store
             cardInset: (diskCards.height > 0 ? diskCards.height + diskCards.spacing : 0)
                        + (launchCards.height > 0 ? launchCards.height + launchCards.spacing : 0)
+                       + (updateCards.height > 0 ? updateCards.height + updateCards.spacing : 0)
             onMenuRequested: position => root.showContextMenu(position)
             onActivated: root.filesActivated()
             onCommandRequested: command => root.commandRequested(command)
@@ -474,6 +477,19 @@ Item {
         anchors.bottomMargin: diskCards.height > 0 ? diskCards.spacing : 0
         locked: root.locked
         onRetryRequested: command => root.commandRequested(command)
+    }
+
+    UpdateCards {
+        id: updateCards
+
+        anchors.right: parent.right
+        anchors.bottom: launchCards.top
+        anchors.rightMargin: Theme.size.taskBarMargin
+        anchors.bottomMargin: launchCards.height > 0 ? spacing : 0
+        updates: root.updates
+        locked: root.locked
+        onRebootRequested: root.session?.reboot()
+        onSettingsRequested: page => root.settingsRequested(page)
     }
 
     CalendarPopup {

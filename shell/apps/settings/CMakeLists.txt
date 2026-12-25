@@ -15,6 +15,7 @@ qt_add_qml_module(ankaros-settings
         WallpaperSettings.qml
         TaskbarSettings.qml
         AboutSettings.qml
+        UpdateSettings.qml
         DefaultAppsSettings.qml
         KeyboardSettings.qml
         OptionCard.qml

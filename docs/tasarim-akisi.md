@@ -119,6 +119,7 @@ parçalar. `Ankaros.System` (`shell/qml/Ankaros/System/`) sistem servislerinin i
 | `Desktop.qml` | Masaüstünün kökü. Önizleme ve compositor bunu yükler | Ekran çerçevesi |
 | `TaskBar.qml`, `TaskItem.qml`, `Clock.qml` | Alt çubuk, uygulama öğesi, saat | Alt çubuk |
 | `StartMenu.qml`, `AppTile.qml`, `RecommendedItem.qml` | Başlat paneli ve öğeleri | Başlat paneli |
+| `UpdateSettings.qml`, `UpdateCards.qml` | Ayarlar › Güncelleme ve güncelleme bildirimleri | "Faz 7 · Güncelleme" sayfası |
 | `NoticeCard.qml`, `LaunchCards.qml`, `DiskCards.qml` | Sağ alttaki bildirim kartı, açılamayan uygulama ve USB bellek kartları | "Faz 7 · Günlük pürüzler" sayfası |
 | `WindowChrome.qml`, `WindowTitleBar.qml` | Pencere çerçevesi ve başlık çubuğu | `WindowTitleBar` bileşeni |
 | `UI/appearance.cpp` (`Appearance`) | Kalıcı görünüm ayarları (tema, pencere düğmeleri, duvar kağıdı, sabitlenmiş uygulamalar, saat), süreçler arasında paylaşılır (karar 0015) | |

@@ -29,6 +29,8 @@ const entries = [
       keywords: "klavye düzen türkçe q f ingilizce us dil yazı tuş" },
     { title: "Varsayılan uygulamalar", page: "defaults", pageTitle: "Varsayılan uygulamalar",
       keywords: "varsayılan uygulama aç dosya tür tarayıcı web pdf belge resim video müzik birlikte" },
+    { title: "Sistem güncellemesi", page: "update", pageTitle: "Güncelleme",
+      keywords: "güncelleme güncelle yeni sürüm yenilikler denetle indir önceki sürüm geri dön" },
     { title: "Sistem bilgisi", page: "about", pageTitle: "Hakkında",
       keywords: "hakkında sürüm çekirdek işlemci bellek disk ekran kartı açılış süresi" }
 ];

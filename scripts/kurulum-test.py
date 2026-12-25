@@ -16,19 +16,23 @@
 5. "geri-don" ile önceki sürüm açılır, sonra yeniden yenisine geçilir.
 6. Çekirdeği olmayan, init'i olmayan ve compositor'ı olmayan sürümlerin her birinde çalışan sürüme dönülür.
 7. İmaj yazılırken elektrik kesilir: çalışan sürüm yine açılır, yarım kalan bölüm seçilemez.
+8. ankaros-updates sahte bir yayından yeni sürümü bulur, indirir (durdurulup sürdürülür), kurar ve bildirir.
 
 Ekran görüntüleri ve seri konsol günlükleri --out klasörüne yazılır. Yalnızca bilgisayarın kendi
 mimarisindeki imajla hızlıdır (HVF, KVM).
 """
 import argparse
+import http.server
 import importlib.util
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,7 +58,7 @@ PASSWORD = "kurulum7"  # kurulumda seçilen şifre
 class Machine:
     """UEFI'li bir bilgisayar: NVMe disk, USB klavye ve isteğe bağlı USB bellek. virtio aygıtı yoktur."""
 
-    def __init__(self, args, name, disk, usb=None, packages=None):
+    def __init__(self, args, name, disk, usb=None, packages=None, network=False):
         self.work = tempfile.mkdtemp(prefix="ankaros-kurulum-")
         self.serial = os.path.join(self.work, "serial.sock")
         self.qmp = os.path.join(self.work, "qmp.sock")
@@ -77,7 +81,7 @@ class Machine:
             "-smp", "4", "-m", "2G", "-display", "none",
             "-drive", f"if=pflash,format=raw,readonly=on,file={firmware(args.arch)}",
             "-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet", *drives,
-            "-nic", "none",
+            "-nic", "user,model=virtio-net-pci" if network else "none",
             "-serial", f"unix:{self.serial},server=on,wait=off", "-qmp", f"unix:{self.qmp},server=on,wait=off",
         ])
         for _ in range(100):
@@ -154,7 +158,7 @@ def make_packages(args):
     subprocess.run([script, "--anahtar-olustur", key], check=True, stdout=subprocess.DEVNULL)
     shutil.copy(key + ".pub.pem", folder)
     kernel = "bzImage" if args.arch == "x86_64" else "Image"
-    for version, _, broken in [("9.0.0", "", "")] + BROKEN:
+    for version, _, broken in [("9.0.0", "", "")] + BROKEN + [("9.4.0", "", "")]:
         with tempfile.TemporaryDirectory(dir=args.out) as work:
             image = os.path.join(work, "rootfs.ext4")
             shutil.copyfile(os.path.join(args.images, "rootfs.ext4"), image)
@@ -175,7 +179,8 @@ def make_packages(args):
                 file.write(commands)
             e2fs("debugfs", "-w", "-f", script_file, image)
             env = dict(os.environ, IMAGES=work, SURUM=version, MIMARI=args.arch, SIKISTIRMA="1")
-            subprocess.run([script, folder, "--anahtar", key], check=True, env=env, stdout=subprocess.DEVNULL)
+            subprocess.run([script, os.path.join(folder, version), "--anahtar", key], check=True, env=env,
+                           stdout=subprocess.DEVNULL)
     disk = os.path.join(args.out, "paketler.img")
     if os.path.exists(disk):
         os.remove(disk)
@@ -186,8 +191,8 @@ def make_packages(args):
 def update_tests(args, disk):
     packages = make_packages(args)
 
-    def boot(name):
-        machine = Machine(args, name, disk, packages=packages)
+    def boot(name, network=False):
+        machine = Machine(args, name, disk, packages=packages, network=network)
         check(f"{name}: açıldı", machine.wait("login:", args.timeout))
         login(machine)
         return machine
@@ -211,7 +216,7 @@ def update_tests(args, disk):
 
     def install(machine, version):
         prepare(machine)
-        text = machine.command(f"ankaros-guncelle kur /tmp/p/ankaros-{version}-{args.arch}.guncelleme", 180)
+        text = machine.command(f"ankaros-guncelle kur /tmp/p/{version}/ankaros-{args.arch}.guncelleme", 180)
         check(f"{version} yazıldı", "yeniden başlatınca açılacak" in text)
         machine.command("umount /tmp/p")
 
@@ -251,15 +256,90 @@ def update_tests(args, disk):
         check(f"{what} bozuk: 9.0.0'a dönüldü", "surum=9.0.0" in text and f"acilamadi={version}" in text)
 
     prepare(machine)
-    machine.console.sendall(f"ankaros-guncelle kur /tmp/p/ankaros-9.1.0-{args.arch}.guncelleme\n".encode())
+    machine.console.sendall(f"ankaros-guncelle kur /tmp/p/9.1.0/ankaros-{args.arch}.guncelleme\n".encode())
     check("yazma başladı", machine.wait("bölümüne yazılıyor", 60))
     machine.pause(0.5)
     machine.stop()
-    machine = boot("5-elektrik")
+    machine = boot("5-elektrik", network=True)
     text = status(machine)
     check("elektrik kesilince 9.0.0 açıldı", "surum=9.0.0" in text and "oteki=\r\n" in text)
     check("yarım bölüme dönülemez", "açılabilecek bir sürüm yok" in machine.command("ankaros-guncelle geri-don"))
+    download_tests(args, machine, prepare, restart, status)
     return machine
+
+
+class ReleaseHandler(http.server.BaseHTTPRequestHandler):
+    """GitHub yayını yerine: 9.4.0'ın dosyaları, yarım indirme sürdürülebilir, hız sınırlı"""
+    folder = ""
+    ranges = []
+
+    def do_GET(self):
+        path = os.path.join(self.folder, os.path.basename(self.path))
+        if not os.path.exists(path):
+            self.send_error(404)
+            return
+        start = int((self.headers.get("Range") or "bytes=0-").split("=")[1].rstrip("-"))
+        self.ranges.append(start)
+        self.send_response(206 if start else 200)
+        size = os.path.getsize(path)
+        self.send_header("Content-Length", str(size - start))
+        if start:
+            self.send_header("Content-Range", f"bytes {start}-{size - 1}/{size}")
+        self.end_headers()
+        with open(path, "rb") as file:
+            file.seek(start)
+            try:
+                while chunk := file.read(1 << 20):
+                    self.wfile.write(chunk)
+                    time.sleep(0.03)
+            except OSError:
+                pass  # indirme durduruldu
+
+    def log_message(self, *_):
+        pass
+
+
+def download_tests(args, machine, prepare, restart, status):
+    """ankaros-updates: denetleme, durdurma, sürdürme, kurma ve bildirim"""
+    ReleaseHandler.folder = os.path.join(args.out, "paketler", "9.4.0")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ReleaseHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def fields():
+        match = re.search(r"^update\t.*$", machine.command("ankarosctl updates status").replace("\r", ""), re.M)
+        return match.group(0).split("\t") if match else [""] * 11
+
+    def wait_state(state, seconds):
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            now = fields()
+            if now[1] == state:
+                return True
+            machine.pause(1)
+        print("      son durum:", now)
+        return False
+
+    prepare(machine)
+    machine.command("umount /tmp/p; ankarosctl updates automatic no; "
+                    f"echo http://10.0.2.2:{server.server_port} > /etc/ankaros/guncelleme-adresi")
+    machine.command("ankarosctl updates check")
+    check("yeni sürüm bulundu", wait_state("available", 30) and fields()[3] == "9.4.0")
+    machine.command("ankarosctl updates download")
+    machine.pause(2)
+    check("iniyor", fields()[1] == "downloading")
+    machine.command("ankarosctl updates cancel")
+    check("indirme durdu", wait_state("available", 10))
+    machine.command("ankarosctl updates download")
+    check("indirme sürdü, kuruldu", wait_state("ready", 180) and ReleaseHandler.ranges[-1] > 0)
+    check("inen dosya silindi", "img.zst" not in machine.command("ls /var/lib/ankaros/guncelleme"))
+    restart(machine)
+    check("9.4.0 açıldı", "surum=9.4.0" in status(machine))
+    check("güncellendi bildirimi", wait_state("current", 30) and fields()[9] == "9.4.0")
+    machine.command("ankarosctl updates acknowledge; ankarosctl restart ankaros-updates; sleep 3")
+    check("bildirim bir kez", fields()[9] == "" and fields()[2] == "9.4.0")
+    machine.command("ankarosctl updates back")
+    check("önceki sürüm seçildi", wait_state("ready", 30) and fields()[3] == "9.0.0")
+    server.shutdown()
 
 
 def main():

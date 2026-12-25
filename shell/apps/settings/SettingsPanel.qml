@@ -24,6 +24,7 @@ Rectangle {
         { id: "user", label: qsTr("Kullanıcı"), ready: true },
         { id: "keyboard", label: qsTr("Klavye ve dil"), ready: true },
         { id: "defaults", label: qsTr("Varsayılan uygulamalar"), ready: true },
+        { id: "update", label: qsTr("Güncelleme"), ready: true },
         { id: "about", label: qsTr("Hakkında"), ready: true }
     ]
 
@@ -92,6 +93,7 @@ Rectangle {
                     user: userPage,
                     keyboard: keyboardPage,
                     defaults: defaultsPage,
+                    update: updatePage,
                     about: aboutPage
                 })[root.page] ?? appearancePage
         }
@@ -125,6 +127,14 @@ Rectangle {
         id: defaultsPage
 
         DefaultAppsSettings {}
+    }
+
+    Component {
+        id: updatePage
+
+        UpdateSettings {
+            session: root.session
+        }
     }
 
     Component {

@@ -46,8 +46,9 @@ Bu dosya [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) biçimini, 
 - Şifre, Wi-Fi ağları, sabit IP ve otomatik giriş seçimi sistem güncellenince silinmiyor
   ([karar 0028](docs/kararlar/0028-ayarlarin-yedegi.md)).
 - Diske kurulu ankaros güncellenebiliyor: yeni sürüm ikinci sistem bölümüne yazılıyor, açılmazsa bilgisayar kendiliğinden
-  eskisine dönüyor. Yalnızca imzalı güncellemeler kuruluyor. Şimdilik komutla (`ankaros-guncelle`), Ayarlar'daki sayfa ve
-  indirme sırada ([docs/guncelleme.md](docs/guncelleme.md), [karar 0029](docs/kararlar/0029-iki-sistem-bolumu.md)).
+  eskisine dönüyor. Yalnızca imzalı güncellemeler kuruluyor ([docs/guncelleme.md](docs/guncelleme.md), [karar 0029](docs/kararlar/0029-iki-sistem-bolumu.md)).
+- Ayarlar › Güncelleme: yeni sürümler arka planda iniyor, hazır olunca masaüstünde bildirim çıkıyor. Yenilikler, önceki
+  sürüme dönme ve kendiliğinden indirmeyi kapatma aynı sayfada.
 - `ank kur` ve `ank kaldir` terminalde aşamayı ve yüzdeyi gösteriyor.
 
 ### Değişti

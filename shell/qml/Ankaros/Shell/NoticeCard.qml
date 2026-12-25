@@ -13,6 +13,7 @@ Rectangle {
     required property string detail
     // Düğmenin yazısı, boşsa düğme yok
     property string action
+    property bool primaryAction: false
     property bool expires: true
 
     signal actionClicked
@@ -80,7 +81,7 @@ Rectangle {
 
         PushButton {
             visible: root.action.length > 0
-            primary: false
+            primary: root.primaryAction
             text: root.action
             onClicked: root.actionClicked()
         }

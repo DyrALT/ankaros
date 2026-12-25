@@ -44,6 +44,10 @@ target_include_directories(ankaros-katman-core PUBLIC katman)
 add_library(ankaros-disks-core STATIC disks/volume.cpp)
 target_include_directories(ankaros-disks-core PUBLIC disks)
 
+add_library(ankaros-updates-core STATIC updates/updatestate.cpp)
+target_include_directories(ankaros-updates-core PUBLIC updates)
+target_link_libraries(ankaros-updates-core PUBLIC ankaros-common)
+
 add_library(ankaros-network-core STATIC network/netconfig.cpp network/wifisettings.cpp)
 target_include_directories(ankaros-network-core PUBLIC network)
 target_link_libraries(ankaros-network-core PUBLIC ankaros-common)
@@ -55,10 +59,11 @@ target_include_directories(ankaros-apps-core PUBLIC apps)
 option(ANKAROS_SYSTEM_TESTS "Birim testlerini derle" ON)
 if(ANKAROS_SYSTEM_TESTS)
     enable_testing()
-    foreach(test config_test service_test session_test network_test katman_test apps_test disks_test)
+    foreach(test config_test service_test session_test network_test katman_test apps_test disks_test
+            updates_test)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE ankaros-services ankaros-session-core ankaros-network-core
-            ankaros-katman-core ankaros-apps-core ankaros-disks-core)
+            ankaros-katman-core ankaros-apps-core ankaros-disks-core ankaros-updates-core)
         add_test(NAME ${test} COMMAND ${test})
     endforeach()
     add_test(NAME ayar_yedegi_test COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/ayar_yedegi_test.sh
@@ -90,6 +95,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(ankaros-disks disks/main.cpp)
     target_link_libraries(ankaros-disks PRIVATE ankaros-common ankaros-disks-core)
 
+    add_executable(ankaros-updates updates/main.cpp)
+    target_link_libraries(ankaros-updates PRIVATE ankaros-common ankaros-updates-core)
+
     add_executable(ankaros-katman katman/main.cpp)
     target_link_libraries(ankaros-katman PRIVATE ankaros-katman-core)
 
@@ -107,7 +115,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(ankarosctl ctl/main.cpp)
     target_link_libraries(ankarosctl PRIVATE ankaros-common)
 
-    install(TARGETS ankaros-init ankaros-session ankaros-network ankaros-disks ankaros-apps
+    install(TARGETS ankaros-init ankaros-session ankaros-network ankaros-disks ankaros-apps ankaros-updates
         RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR})
     install(TARGETS ank-paket RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/ankaros)
     install(TARGETS ankarosctl ankaros-katman ankaros-windows ankaros-x11

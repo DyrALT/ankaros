@@ -103,4 +103,5 @@ Ayrıntılı plan: [faz-4-plani.md](faz-4-plani.md), E–H adımları
 - [x] Günlük pürüzler: açılış göstergesi, Türkçe harfe duyarsız arama, Çince/Japonca/Korece ve emoji yazı tipleri
 - [x] Şifre, ağlar ve otomatik giriş sistem güncellenince korunuyor ([karar 0028](kararlar/0028-ayarlarin-yedegi.md))
 - [x] İki sistem bölümü: imzalı güncelleme, açılmayan sürümden eskisine dönüş ([karar 0029](kararlar/0029-iki-sistem-bolumu.md))
-- [ ] Güncellemenin indirilmesi ve Ayarlar › Güncelleme sayfası
+- [x] Güncellemenin indirilmesi, Ayarlar › Güncelleme sayfası ve bildirimleri
+- [ ] Projenin imza anahtarı ve ilk imzalı güncelleme

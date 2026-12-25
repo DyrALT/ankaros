@@ -38,6 +38,7 @@ ARCH="${MIMARI:-aarch64}"
 [ ! -f "$IMAGES/bzImage" ] || ARCH=x86_64
 VERSION="${SURUM:-$(tr -d '[:space:]' < "$REPO/VERSION")}"
 NAME="ankaros-$VERSION-$ARCH"
+MANIFEST="$OUT/ankaros-$ARCH.guncelleme" # adı sürümden bağımsız: "son sürüm" adresinden istenir
 sum() { sha256sum | cut -d ' ' -f 1; }
 
 mkdir -p "$OUT"
@@ -51,6 +52,6 @@ zstd -"${SIKISTIRMA:-19}" -T0 -q -f -c < "$IMAGES/rootfs.ext4" > "$OUT/$NAME.img
   echo "acik_boyut = $(wc -c < "$IMAGES/rootfs.ext4" | tr -d ' ')"
   echo "acik_ozet = $(sum < "$IMAGES/rootfs.ext4")"
   [ -z "$YENILIKLER" ] || sed -e '/^[[:space:]]*$/d' -e 's/^/yenilik = /' "$YENILIKLER"
-} > "$OUT/$NAME.guncelleme"
-[ -z "$KEY" ] || openssl pkeyutl -sign -inkey "$KEY" -rawin -in "$OUT/$NAME.guncelleme" -out "$OUT/$NAME.guncelleme.imza"
-ls -l "$OUT/$NAME".*
+} > "$MANIFEST"
+[ -z "$KEY" ] || openssl pkeyutl -sign -inkey "$KEY" -rawin -in "$MANIFEST" -out "$MANIFEST.imza"
+ls -l "$OUT/$NAME".* "$MANIFEST"*

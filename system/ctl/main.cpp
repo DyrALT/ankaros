@@ -29,7 +29,9 @@ const char *usage =
     "  network wifi forget AD | on | off | scan\n"
     "  network wifi autoconnect AD yes|no\n"
     "  disk status             takılı bellekler: bölüm, ad, durum, klasör\n"
-    "  disk mount|eject BÖLÜM  belleği aç ya da çıkar (ör. sda1)\n";
+    "  disk mount|eject BÖLÜM  belleği aç ya da çıkar (ör. sda1)\n"
+    "  updates status          sistem güncellemesinin durumu\n"
+    "  updates check | download | cancel | back | automatic yes|no\n";
 
 std::vector<std::string> split(const std::string &line, char separator)
 {
@@ -256,7 +258,9 @@ int main(int argc, char *argv[])
     const bool session = strcmp(argv[1], "session") == 0;
     const bool network = strcmp(argv[1], "network") == 0;
     const bool disk = strcmp(argv[1], "disk") == 0;
-    std::vector<std::string> command(argv + (session || network || disk ? 2 : 1), argv + argc);
+    const bool updates = strcmp(argv[1], "updates") == 0;
+    std::vector<std::string> command(argv + (session || network || disk || updates ? 2 : 1),
+                                     argv + argc);
     if (command.empty()) {
         fputs(usage, stderr);
         return 2;
@@ -282,6 +286,7 @@ int main(int argc, char *argv[])
     const char *socketPath = session   ? ankaros::sessionSocketPath
                              : network ? ankaros::networkSocketPath
                              : disk    ? ankaros::disksSocketPath
+                             : updates ? ankaros::updatesSocketPath
                                        : ankaros::initSocketPath;
     const std::string error = ankaros::request(socketPath, command, lines);
     if ((session && command[0] == "passwd") || wifi) {
@@ -292,7 +297,7 @@ int main(int argc, char *argv[])
         fprintf(stderr, "ankarosctl: %s\n", error.c_str());
         return 1;
     }
-    const bool init = !session && !network && !disk;
+    const bool init = !session && !network && !disk && !updates;
     if (wifiList) {
         printWifi(lines);
         return 0;

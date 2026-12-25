@@ -1,7 +1,28 @@
 # Sistem güncellemesi
 
-Diske kurulmuş ankaros ([kurulum.md](kurulum.md)) yeni sürüme `ankaros-guncelle` ile geçer. Neden böyle yapıldığı:
-[karar 0029](kararlar/0029-iki-sistem-bolumu.md). İndirme ve Ayarlar'daki sayfa henüz yok, dosyalar elle verilir.
+Diske kurulmuş ankaros ([kurulum.md](kurulum.md)) yeni sürümleri kendisi bulur, indirir ve kurar. Kullanıcı
+Ayarlar › Güncelleme'den izler ve istediği zaman yeniden başlatır. Neden böyle yapıldığı:
+[karar 0029](kararlar/0029-iki-sistem-bolumu.md).
+
+| Parça | Görevi |
+|---|---|
+| `ankaros-updates` (`system/updates/`) | Günde bir denetler, indirir, kurdurur. Durumu `/run/ankaros/updates.sock`'tan verir |
+| `guncelleme-indir` | Bildirimi ve imajı GitHub Releases'ten indirir, yarım kalanı sürdürür |
+| `ankaros-guncelle` | İmzayı denetler, imajı öteki bölüme yazar, geri döner |
+| `UpdateSettings.qml`, `UpdateCards.qml` | Ayarlar sayfası, masaüstündeki bildirim |
+
+## Denetleme ve indirme
+
+- Açılıştan bir dakika sonra ve günde bir denetlenir, ulaşılamazsa yarım saatte bir yeniden denenir. Kullanıcı
+  denetlemediyse bağlantı sorunu gösterilmez.
+- Adres sabittir: `releases/latest/download/ankaros-MİMARİ.guncelleme`. İmzası tutmayan bildirim diske alınmaz,
+  sürümü ve yenilikleri gösterilmez.
+- "Kendiliğinden indir" açıksa (varsayılan) yeni sürüm iner ve öteki bölüme yazılır, sonra bildirim çıkar. Kapalıysa
+  bildirim indirmeden önce çıkar. Hiçbir zaman kendiliğinden yeniden başlatılmaz.
+- Açılamayan ya da kullanıcının "Geri dön" ile bıraktığı sürüm kendiliğinden bir daha kurulmaz.
+- Dosyalar ve seçimler `/var/lib/ankaros/guncelleme` klasöründedir (yalnızca root). Kurulan imaj silinir.
+- Komutları `users` grubu verebilir: `ankarosctl updates status | check | download | cancel | back | automatic yes|no`.
+- `/etc/ankaros/guncelleme-adresi` dosyası denemeler için başka bir adres verir. İmza yine denetlenir.
 
 ## Nasıl çalışır
 
@@ -24,7 +45,7 @@ Diske kurulmuş ankaros ([kurulum.md](kurulum.md)) yeni sürüme `ankaros-guncel
 
 ```bash
 sudo ankaros-guncelle durum                                   # sürümler ve bekleyen güncelleme
-sudo ankaros-guncelle kur ankaros-0.8.0-aarch64.guncelleme    # imzası ve imajı aynı klasörde olmalı
+sudo ankaros-guncelle kur ankaros-aarch64.guncelleme          # imzası ve imajı aynı klasörde olmalı
 sudo ankaros-guncelle geri-don                                # sonraki açılışta önceki sürüm
 ```
 
@@ -40,14 +61,23 @@ YENILIKLER=yenilikler.txt ./scripts/guncelleme-paketi.sh paket/ --anahtar ~/anka
 
 | Dosya | İçerik |
 |---|---|
-| `ankaros-X.Y.Z-MİMARİ.guncelleme` | Bildirim: sürüm, mimari, boyutlar, SHA-256'lar, yenilikler |
-| `ankaros-X.Y.Z-MİMARİ.guncelleme.imza` | Bildirimin Ed25519 imzası |
+| `ankaros-MİMARİ.guncelleme` | Bildirim: sürüm, mimari, boyutlar, SHA-256'lar, yenilikler |
+| `ankaros-MİMARİ.guncelleme.imza` | Bildirimin Ed25519 imzası |
 | `ankaros-X.Y.Z-MİMARİ.img.zst` | Kök dosya sistemi, çekirdek dahil |
 
 İmaj, `/usr/share/ankaros/guncelleme-anahtarlari/` klasöründeki `.pem` anahtarlarından biriyle imzalanmış
 güncellemeleri kabul eder. **Klasör şu an boş, hiçbir güncelleme kabul edilmez:** projenin anahtarı oluşturulunca
 açık yarısı `external/board/qemu/rootfs-overlay` altına konacak. Gizli anahtar depoya konmaz. Kaybolursa kurulu
 sistemlere güncelleme gönderilemez, yedeklenmelidir.
+
+### Yayınlamak
+
+Release çıktıktan sonra, gizli anahtarın durduğu bilgisayarda. Betik iki mimarinin yayındaki imajlarını indirir,
+paketler, imzalar ve aynı Release'e ekler. Bundan önce kurulu sistemler yeni sürümü görmez.
+
+```bash
+YENILIKLER=yenilikler.txt ./scripts/guncelleme-yayinla.sh v0.8.0 --anahtar ~/ankaros-guncelleme-anahtari
+```
 
 ## Açılış ayarları
 
@@ -64,5 +94,5 @@ sistemlere güncelleme gönderilemez, yedeklenmelidir.
 
 ```bash
 ctest --test-dir build/system -R guncelleme                         # betiğin mantığı, sahte disklerle
-./scripts/kurulum-test.py --out /tmp/kurulum --guncelleme            # QEMU, 6 dakika: kurulum, güncelleme, bozuk sürümler
+./scripts/kurulum-test.py --out /tmp/kurulum --guncelleme            # QEMU, 8 dakika: kurulum, güncelleme, bozuk sürümler, indirme
 ```
