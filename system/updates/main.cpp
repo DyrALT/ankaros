@@ -201,7 +201,7 @@ void UpdateService::readManifest()
 
 long long UpdateService::downloaded() const
 {
-    struct stat info{};
+    struct stat info = {};
     if (stat((imagePath() + ".yarim").c_str(), &info) == 0 || stat(imagePath().c_str(), &info) == 0)
         return info.st_size;
     return 0;
